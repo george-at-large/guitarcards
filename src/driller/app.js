@@ -634,6 +634,7 @@ function contPanel() {
     <div class="ctips">
       ${colour.length ? `<p><b>Target</b> ${esc(colour.join(', '))}: the ${esc(nameOf(id))} sound. Land phrases on the chord tones ${esc(tones)}.</p>` : `<p><b>Target</b> the chord tones ${esc(tones)}.</p>`}
       ${runBlock(id)}
+      ${switchBlock(id)}
       ${nb.length ? `<p><b>One note away</b></p><ul class="nb1">${nb.map((x) => `<li>${esc(CT.changeText(x.ch, noteOf))} <span>→ ${esc(nameOf(x.id))}</span></li>`).join('')}</ul>` : ''}
     </div>
     <div class="things"><b>Things to play</b><ul>${list.map((p) => `<li><button data-what="${p.id}" class="${isBest(id, p.id) ? 'best' : ''}">${isBest(id, p.id) ? '★ ' : ''}${esc(p.name)}</button></li>`).join('')}</ul></div>
@@ -705,6 +706,50 @@ function runBlock(id) {
   for (const r of pcs) for (const [kind, sh] of [['major', [0, 2, 4, 7]], ['minor', [0, 2, 3, 7]]]) { const ps = sh.map((x) => (r + x) % 12); if (ps.every((x) => pcs.includes(x)) && ps.some((x) => col.includes(x))) cells.push({ r, kind, ps }); }
   if (cells.length) items.push(`<li><b>1‑2‑3‑5 cells with the colour note:</b> ${cells.slice(0, 3).map((c) => `${esc(nm(c.r))} ${c.kind} (${esc(c.ps.map(nm).join(' '))})`).join(', ')}. Four notes at a time, one cell per beat.</li>`);
   return `<p><b>What to run</b></p><ul class="nb1">${items.join('')}</ul>`;
+}
+// quick switches: scales to flip into for a beat or a bar and come back from. [scale, semitones above this root, why]
+const SW_KIND = {
+  dom: ['mixolydian', 'lyd-dom', 'phryg-dom', 'mixo-b6', 'altered', 'dim-hw', 'bebop-dom', 'dom-pent', 'whole-tone', 'maj-blues'],
+  min: ['dorian', 'aeolian', 'mel-min', 'harm-min', 'min-pent', 'm6-pent', 'blues', 'bebop-dor'],
+  maj: ['ionian', 'lydian', 'lyd-aug', 'maj-pent', 'bebop-maj', 'harm-maj'],
+  phr: ['phrygian', 'dorian-b2'],
+  hd: ['locrian', 'locrian-n2'],
+  dim: ['dim-wh'],
+};
+const SW = {
+  dom: [['mixolydian', 0, 'home base for a dominant: the plain ♭7 sound'], ['altered', 0, 'all the tension at once: flip in at the end of a phrase, then resolve back'], ['dim-hw', 0, 'symmetrical tension; its shapes repeat every three frets'], ['whole-tone', 0, 'floating and unresolved; one bar is plenty'], ['lyd-dom', 0, 'the bright dominant, with a ♯11'], ['phryg-dom', 0, 'the exotic, Middle-Eastern dominant'], ['min-pent', 0, 'the blues move: the ♭3 rubbing against the 3']],
+  min: [['dorian', 0, 'the bright minor'], ['aeolian', 0, 'the darker, sadder minor'], ['mel-min', 0, 'the jazz-minor lift'], ['harm-min', 0, 'instant drama'], ['phrygian', 0, 'dark and Spanish'], ['blues', 0, 'grit'], ['min-pent', 0, 'strip it back and play rhythm']],
+  maj: [['ionian', 0, 'plain major: home'], ['lydian', 0, 'it floats'], ['lyd-aug', 0, 'brighter still'], ['maj-pent', 2, 'major pentatonic from the 2nd: 9 3 ♯11 13 7, the Lydian sound in five notes'], ['harm-maj', 0, 'the sigh of a minor iv'], ['mixolydian', 0, 'turn it bluesy']],
+  phr: [['phrygian', 0, 'the dark Spanish minor'], ['phryg-dom', 0, 'the flamenco flip: the 3rd goes up, then back down'], ['dorian-b2', 0, 'the ♭2 with a brighter top'], ['aeolian', 0, 'plain minor'], ['locrian', 0, 'darker still']],
+  hd: [['locrian', 0, 'the half-diminished sound with its ♭9'], ['locrian-n2', 0, 'the smoother natural 9'], ['phrygian', 0, 'a moment of a stable 5th'], ['altered', 0, 'the altered colour']],
+  dim: [['dim-wh', 0, 'the diminished chord’s own scale'], ['dim-hw', 0, 'from the root, a dominant ♭9 sound'], ['whole-tone', 0, 'another symmetrical scale, all whole steps']],
+};
+function switchBlock(id) {
+  const kinds = Object.keys(SW_KIND).filter((k) => SW_KIND[k].includes(id));
+  if (id === 'phryg-dom') kinds.unshift('phr');
+  const name = (r, sc) => `${nameSemis(r)} ${nameOf(sc)}`;
+  const items = [];
+  const seen = new Set([id + ':0']);
+  // the same notes heard from another root: the parent scales and the relative pentatonic
+  const pcs = MD.pcsOf(id).join();
+  for (const par of ['ionian', 'mel-min', 'harm-min', 'harm-maj', 'maj-pent', 'min-pent']) for (let r = 1; r < 12; r++) {
+    if (MD.pcsOf(par).map((x) => (x + r) % 12).sort((a, b) => a - b).join() !== pcs || seen.has(par + ':' + r)) continue;
+    seen.add(par + ':' + r);
+    items.push(`<li><b>${esc(name(r, par))}</b>: the same notes from another home. Think in its shapes for a bar for fresh lines, then come back to ${esc(rootName())}.</li>`);
+  }
+  for (const k of kinds) for (const [sc, r, why] of SW[k]) {
+    if (seen.has(sc + ':' + r) || !BY[sc]) continue;
+    seen.add(sc + ':' + r);
+    const d = r === 0 ? CT.diff(id, sc) : [];
+    // one note: say how it moves; more: the new notes and the ones that go
+    const bySemi = (a, b) => semi(a) - semi(b);
+    const nw = d.filter((c) => c.to).map((c) => c.to).sort(bySemi).map(T.prettyIv), gone = d.filter((c) => c.from).map((c) => c.from).sort(bySemi).map(T.prettyIv);
+    const ch = d.length === 1 ? ` (${CT.changeText(d[0])})` : d.length ? ` (${[nw.length ? `new ${nw.join(', ')}` : '', gone.length ? `gone ${gone.join(', ')}` : ''].filter(Boolean).join('; ')})` : '';
+    items.push(`<li><b>${esc(name(r, sc))}</b>: ${esc(why)}${esc(ch)}.</li>`);
+    if (items.length >= 7) break;
+  }
+  items.push(`<li><b>${esc(name(1, id))}</b>: the same scale a half step up. Side-slip out for a beat, then resolve back down; it sounds deliberate if the phrase is strong.</li>`);
+  return `<p><b>Quick switches</b> <span class="muted">flip in for a beat or a bar, then come back</span></p><ul class="nb1">${items.join('')}</ul>`;
 }
 // chords to strike in the mode on screen: the vamp, triads over the root pedal, quartal voicings, with grips
 function strikeBlock() {

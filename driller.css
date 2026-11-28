@@ -313,3 +313,4 @@ button:disabled { opacity: .35; }
 .mcl .cells i { font-style: normal; color: var(--muted); }
 .ccount .prog { flex: 0 0 90px; height: 8px; border-radius: 4px; background: var(--surface2); border: 1px solid var(--line); overflow: hidden; }
 .ccount .prog i { display: block; height: 100%; background: var(--amber); }
+.ctips .muted { color: var(--muted); font-weight: 400; font-size: 12.5px; }
