@@ -623,7 +623,8 @@ function contPanel() {
   const ch = S.cont.prev && !tmp ? CT.diff(S.cont.prev, id) : [];
   // one note moved: say how; a bigger jump: the new notes and the ones that went
   const nw = ch.filter((c) => c.to).map((c) => `${T.prettyIv(c.to)} (${noteOf(c.to)})`), gone = ch.filter((c) => c.from).map((c) => T.prettyIv(c.from));
-  const changedHTML = tmp ? `<p class="chgd"><span>Quick switch from ${esc(T.noteName(homeRoot(), true))} ${esc(nameOf(S.cont.cur))}:</span> notes outlined in white on the neck are the ones that changed. Tap ↩ to go back.</p>` : !S.cont.prev ? '' : ch.length === 1
+  const sw = tmp ? switchList(S.cont.cur).find((x) => x.sc === tmp.id && x.r === tmp.r) : null;
+  const changedHTML = tmp ? `<p class="chgd"><span>Switched from ${esc(T.noteName(homeRoot(), true))} ${esc(nameOf(S.cont.cur))} to ${esc(swRoot(tmp.r))} ${esc(nameOf(tmp.id))}${sw?.ch ? ` (${esc(sw.ch)})` : ''}.</span> ${sw ? esc(sw.why) : ''} The changed notes are outlined in white on the neck. Tap ↩ to go back.</p>` : !S.cont.prev ? '' : ch.length === 1
     ? `<p class="chgd"><span>From ${esc(nameOf(S.cont.prev))}:</span> ${esc(CT.changeText(ch[0], noteOf))}.</p>`
     : `<p class="chgd"><span>From ${esc(nameOf(S.cont.prev))}:</span> ${nw.length ? `new ${esc(nw.join(', '))}` : ''}${nw.length && gone.length ? '; ' : ''}${gone.length ? `gone ${esc(gone.join(', '))}` : ''}${ch.length ? '' : 'same notes'}.</p>`;
   const colour = (t.colour || []).map((c) => `${T.prettyIv(c)} (${noteOf(c)})`);
@@ -725,12 +726,50 @@ const SW_KIND = {
   dim: ['dim-wh'],
 };
 const SW = {
-  dom: [['mixolydian', 0, 'home base for a dominant: the plain ♭7 sound'], ['altered', 0, 'all the tension at once: flip in at the end of a phrase, then resolve back'], ['dim-hw', 0, 'symmetrical tension; its shapes repeat every three frets'], ['whole-tone', 0, 'floating and unresolved; one bar is plenty'], ['lyd-dom', 0, 'the bright dominant, with a ♯11'], ['phryg-dom', 0, 'the exotic, Middle-Eastern dominant'], ['min-pent', 0, 'the blues move: the ♭3 rubbing against the 3']],
-  min: [['dorian', 0, 'the bright minor'], ['aeolian', 0, 'the darker, sadder minor'], ['mel-min', 0, 'the jazz-minor lift'], ['harm-min', 0, 'instant drama'], ['phrygian', 0, 'dark and Spanish'], ['blues', 0, 'grit'], ['min-pent', 0, 'strip it back and play rhythm']],
-  maj: [['ionian', 0, 'plain major: home'], ['lydian', 0, 'it floats'], ['lyd-aug', 0, 'brighter still'], ['maj-pent', 2, 'major pentatonic from the 2nd: 9 3 ♯11 13 7, the Lydian sound in five notes'], ['harm-maj', 0, 'the sigh of a minor iv'], ['mixolydian', 0, 'turn it bluesy']],
-  phr: [['phrygian', 0, 'the dark Spanish minor'], ['phryg-dom', 0, 'the flamenco flip: the 3rd goes up, then back down'], ['dorian-b2', 0, 'the ♭2 with a brighter top'], ['aeolian', 0, 'plain minor'], ['locrian', 0, 'darker still']],
-  hd: [['locrian', 0, 'the half-diminished sound with its ♭9'], ['locrian-n2', 0, 'the smoother natural 9'], ['phrygian', 0, 'a moment of a stable 5th'], ['altered', 0, 'the altered colour']],
-  dim: [['dim-wh', 0, 'the diminished chord’s own scale'], ['dim-hw', 0, 'from the root, a dominant ♭9 sound'], ['whole-tone', 0, 'another symmetrical scale, all whole steps']],
+  dom: [
+    ['mixolydian', 0, 'Home base for a dominant. Dropping back here after a tense scale makes the tension sound deliberate.'],
+    ['altered', 0, 'Every tension at once (♭9 ♯9 ♯11 ♭13). A bar of it pulls hard back to the plain dominant: the jazz player’s favourite move before a resolution.'],
+    ['dim-hw', 0, 'Symmetrical tension (♭9 ♯9 ♯11 with a natural 13). Its shapes repeat every three frets, so lines move easily, and it slides straight back.'],
+    ['whole-tone', 0, 'Floating and unresolved (♯11 and ♯5): it suspends the harmony for a moment, so coming back feels like landing.'],
+    ['lyd-dom', 0, 'The ♯11 brightens the dominant and removes its one clash (the 4 against the 3): subtle, modern, still a dominant.'],
+    ['phryg-dom', 0, 'The ♭9 and ♭13 give a darker, exotic edge. Flipping between it and Mixolydian is a classic way to colour a long dominant vamp.'],
+    ['min-pent', 0, 'The blues move: the ♭3 rubbing against the chord’s 3 is the sound of blues and rock over dominant chords.'],
+  ],
+  min: [
+    ['dorian', 0, 'The natural 6 brightens the minor: the cool, hopeful side of minor, and the most common colour to move into in minor-key playing.'],
+    ['aeolian', 0, 'Plain natural minor, with the ♭6 and ♭7: the sad side of minor and a neutral place to come back to.'],
+    ['mel-min', 0, 'Its natural 7 is a leading note that pulls up to the root, and the natural 6 brightens it: a bittersweet, jazzy lift.'],
+    ['harm-min', 0, 'The ♭6 and the leading-note 7 make the wide augmented 2nd between them: the dramatic classical and Middle-Eastern sound, best in a flash.'],
+    ['phrygian', 0, 'The ♭2 sits a half step above the root and pulls down to it: dark and Spanish, a strong colour to use briefly.'],
+    ['blues', 0, 'Adds the ♭5 blue note: grit and attitude in the middle of a modal line.'],
+    ['min-pent', 0, 'Strip back to five notes with no half steps: phrases turn rhythmic and vocal, a good contrast to running the scale.'],
+  ],
+  maj: [
+    ['ionian', 0, 'Plain major, home: its 4 grounds the sound after the brighter or bluesier colours.'],
+    ['lydian', 0, 'The ♯4 removes the major scale’s one clash (the 4 against the 3), so it floats and shimmers: the classic film-music lift.'],
+    ['lyd-aug', 0, 'A ♯5 on top of Lydian’s ♯4: brighter and more unstable still, so coming back feels resolved.'],
+    ['maj-pent', 2, 'Major pentatonic from the 2nd gives 9 3 ♯11 13 7 over the root: the Lydian sound in five notes, and easy shapes.'],
+    ['harm-maj', 0, 'The ♭6 borrowed from minor: the bittersweet sigh of a minor iv chord inside major.'],
+    ['mixolydian', 0, 'The ♭7 turns it bluesy and rocky; a quick dip makes the major 7 sound brighter when you come back.'],
+  ],
+  phr: [
+    ['phrygian', 0, 'The dark Spanish minor: the same ♭2 with a minor 3rd.'],
+    ['phryg-dom', 0, 'The flamenco flip: switching the 3rd between major and minor over the same ♭2 is the heart of flamenco harmony.'],
+    ['dorian-b2', 0, 'The ♭2 with a natural 6: dark at the bottom, brighter at the top.'],
+    ['aeolian', 0, 'Plain natural minor with no ♭2: a release from the Phrygian tension.'],
+    ['locrian', 0, 'The ♭5 means there’s no stable 5th at all: darker still, then back to solid ground.'],
+  ],
+  hd: [
+    ['locrian', 0, 'The half-diminished sound with its ♭9: dark and unstable.'],
+    ['locrian-n2', 0, 'The natural 9 smooths it out; many jazz players prefer this over half-diminished chords.'],
+    ['phrygian', 0, 'Its natural 5th gives a moment of stability, then back to the uneasy ♭5.'],
+    ['altered', 0, 'The altered sound (its ♭4 is heard as a major 3rd): the bridge from half-diminished into dominant tension.'],
+  ],
+  dim: [
+    ['dim-wh', 0, 'The diminished chord’s own scale.'],
+    ['dim-hw', 0, 'The other half of the symmetry: from the root it sounds like a dominant ♭9.'],
+    ['whole-tone', 0, 'Another symmetrical scale, all whole steps: a strong contrast that resolves straight back.'],
+  ],
 };
 // the quick switches for a mode, named from the home key: [{ sc, r, why, ch }]
 function switchList(id) {
@@ -741,7 +780,7 @@ function switchList(id) {
   for (const par of ['ionian', 'mel-min', 'harm-min', 'harm-maj', 'maj-pent', 'min-pent']) for (let r = 1; r < 12; r++) {
     if (MD.pcsOf(par).map((x) => (x + r) % 12).sort((a, b) => a - b).join() !== pcs || seen.has(par + ':' + r)) continue;
     seen.add(par + ':' + r);
-    out.push({ sc: par, r, why: `the same notes from another home. Think in its shapes for a bar for fresh lines, then come back`, ch: '', same: true });
+    out.push({ sc: par, r, why: 'The same notes from another home: the sound against the drone doesn’t change, but thinking in its shapes gives you fresh fingerings and lines.', ch: '', same: true });
   }
   for (const k of kinds) for (const [sc, r, why] of SW[k]) {
     if (seen.has(sc + ':' + r) || !BY[sc] || out.length >= 7) continue;
@@ -753,21 +792,21 @@ function switchList(id) {
     const ch = d.length === 1 ? CT.changeText(d[0]) : d.length ? [nw.length ? `new ${nw.join(', ')}` : '', gone.length ? `gone ${gone.join(', ')}` : ''].filter(Boolean).join('; ') : '';
     out.push({ sc, r, why, ch });
   }
-  out.push({ sc: id, r: 1, why: 'the same scale a half step up. Side-slip out for a beat, then resolve back down; it sounds deliberate if the phrase is strong', ch: '', slip: true });
+  out.push({ sc: id, r: 1, why: 'The same scale a half step up: side-slipping. Every note clashes with the drone, so a beat of it creates tension that resolves when you slide back down. It sounds deliberate if the phrase is strong.', ch: '', slip: true });
   return out;
 }
 const homeRoot = () => spell(S.key, S.cont.cur);
 const swRoot = (r) => { const n = T.transposeSemis(homeRoot(), r); return T.noteName(Math.abs(n.acc) > 1 ? T.enharmonic(n) : n, true); };
 const shortName = (sc) => nameOf(sc).replace(/ \(.*\)$/, '');
 function switchBlock(id) {
-  const items = switchList(id).map((x) => `<li><b>${esc(swRoot(x.r))} ${esc(nameOf(x.sc))}</b>: ${esc(x.why)}${x.same ? ` to ${esc(T.noteName(homeRoot(), true))}` : ''}${x.ch ? ` (${esc(x.ch)})` : ''}.</li>`);
+  const items = switchList(id).map((x) => `<li><b>${esc(swRoot(x.r))} ${esc(nameOf(x.sc))}</b>${x.ch ? ` <span class="muted">(${esc(x.ch)})</span>` : ''}: ${esc(x.why)}</li>`);
   return `<p><b>Quick switches</b> <span class="muted">flip in for a beat or a bar, then come back (or tap them by the neck)</span></p><ul class="nb1">${items.join('')}</ul>`;
 }
 // the quick-switch buttons by the neck: tap one to show it, tap again (or ↩) to come back
 function quickBar() {
   const list = switchList(S.cont.cur);
   const on = (x) => tmp && tmp.id === x.sc && tmp.r === x.r;
-  return `<div class="qsw">${tmp ? `<button class="back" data-qback="1">↩ ${esc(T.noteName(homeRoot(), true))} ${esc(shortName(S.cont.cur))}</button>` : `<span class="ql">Quick switch</span>`}${list.map((x) => `<button data-qs="${x.sc}:${x.r}" class="${on(x) ? 'on' : ''}">${x.r ? `${esc(swRoot(x.r))} ` : ''}${esc(shortName(x.sc))}</button>`).join('')}</div>`;
+  return `<div class="qsw">${tmp ? `<button class="back" data-qback="1">↩ ${esc(T.noteName(homeRoot(), true))} ${esc(shortName(S.cont.cur))}</button>` : `<span class="ql">Quick switch</span>`}${list.map((x) => `<button data-qs="${x.sc}:${x.r}" class="${on(x) ? 'on' : ''}">${esc(swRoot(x.r))} ${esc(shortName(x.sc))}</button>`).join('')}</div>`;
 }
 // chords to strike in the mode on screen: the vamp, triads over the root pedal, quartal voicings, with grips
 function strikeBlock() {
