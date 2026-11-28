@@ -690,7 +690,10 @@ function runBlock(id) {
   items.push(`<li><b>Its arpeggio:</b> ${esc(MD.tonicQ(src) ? T.pretty(T.chordSymbol(data.root, MD.tonicQ(src))) : r0)} (${esc(ct.map((iv) => nm(semi(iv))).join(' '))}). Land on these.</li>`);
   if (ivs.length === 7) {
     const all = [0, 2, 4, 6, 8, 10, 12].map((d) => ivs[d % 7]);
-    items.push(`<li><b>Extended arpeggio:</b> ${esc(all.map((iv, i) => (i < 4 ? T.prettyIv(iv) : ext(iv))).join(' '))} (${esc(all.map((iv) => nm(semi(iv))).join(' '))}): the whole mode in 3rds. Run it up two octaves and back; the top three are the tensions (9, 11, 13).</li>`);
+    // it is two arpeggios stacked: the mode's 7th chord, with the triad on the 2nd (9 11 13) on top
+    const top = chordAt([1, 3, 5]);
+    const low = chordAt([0, 2, 4, 6]);
+    items.push(`<li><b>Extended arpeggio:</b> ${esc(all.map((iv, i) => (i < 4 ? T.prettyIv(iv) : ext(iv))).join(' '))} (${esc(all.map((iv) => nm(semi(iv))).join(' '))}). It’s just one arpeggio stacked on another: ${esc(low.name)} (${esc(low.notes)}), then a ${esc(top.name)} triad on top (${esc(top.notes)}), the ${esc(top.over.split(' ').join(', ').replace(/, ([^,]*)$/, ' and $1'))}. Run it up two octaves and back.</li>`);
     for (const [d, label] of [[2, 'From the 3rd'], [4, 'From the 5th']]) {
       const c = chordAt([d, d + 2, d + 4, d + 6]);
       items.push(`<li><b>${label}:</b> ${esc(c.name)} (${esc(c.notes)}) = ${esc(c.over)} over ${esc(r0)}. The chord without its root: it floats over the drone.</li>`);
