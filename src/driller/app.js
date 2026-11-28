@@ -633,6 +633,7 @@ function contPanel() {
     ${changedHTML}
     <div class="ctips">
       ${colour.length ? `<p><b>Target</b> ${esc(colour.join(', '))}: the ${esc(nameOf(id))} sound. Land phrases on the chord tones ${esc(tones)}.</p>` : `<p><b>Target</b> the chord tones ${esc(tones)}.</p>`}
+      ${runBlock(id)}
       ${nb.length ? `<p><b>One note away</b></p><ul class="nb1">${nb.map((x) => `<li>${esc(CT.changeText(x.ch, noteOf))} <span>→ ${esc(nameOf(x.id))}</span></li>`).join('')}</ul>` : ''}
     </div>
     <div class="things"><b>Things to play</b><ul>${list.map((p) => `<li><button data-what="${p.id}" class="${isBest(id, p.id) ? 'best' : ''}">${isBest(id, p.id) ? '★ ' : ''}${esc(p.name)}</button></li>`).join('')}</ul></div>
@@ -662,6 +663,45 @@ function contPanel() {
     ${tanRow()}
     ${strikeBlock()}
     ${mclBlock()}`;
+}
+// what to run over the drone: its arpeggio, the extended arpeggio (the mode in 3rds), 7th-chord arpeggios from the
+// 3rd and 5th (the chord without its root), and the triads and 1-2-3-5 cells that hold the colour note
+const SEMI_IV = ['1', 'b2', '2', 'b3', '3', '4', 'b5', '5', '#5', '6', 'b7', '7'];
+// over the root, upper notes read as tensions: 2 → 9, 4 → 11, 6 → 13
+const ext = (iv) => T.prettyIv(String(iv).replace(/^([b#]?)2$/, '$19').replace(/^([b#]?)4$/, '$111').replace(/^([b#]?)6$/, '$113'));
+function runBlock(id) {
+  const src = MD.CHORD_SRC[id] || id, ivs = ivsOf(src), r0 = rootName();
+  const col = (TIPS[src]?.colour || []).map(semi);
+  const items = [];
+  // a note by semitones above the root, spelled from the mode (altered as players read it: A B♭ C C♯ E♭ F G)
+  const ALT = ['1', 'b2', '2', 'b3', '3', '4', 'b5', '5', 'b6', '6', 'b7', '7'];
+  const ivOf = (x) => (src === 'altered' ? ALT[x] : MD.ivName(src, x));
+  const nm = (x) => noteOf(ivOf(x));
+  const chordAt = (degs) => {
+    // a chord on scale degrees (indexes into the scale), named from its lowest note
+    const ss = degs.map((d) => semi(ivs[d % ivs.length]));
+    const rel = ss.map((x) => SEMI_IV[(x - ss[0] + 12) % 12]);
+    const q = T.recogniseChord(rel);
+    const root = T.transpose(data.root, F.simpleIv(ivOf(ss[0])));
+    const rootN = Math.abs(root.acc) > 1 ? T.enharmonic(root) : root;
+    return { name: q ? T.pretty(T.chordSymbol(rootN, q)) : nm(ss[0]), notes: ss.map(nm).join(' '), over: ss.map((x) => (x === 0 ? '1' : ext(MD.ivName(src, x)))).join(' '), colour: ss.some((x) => col.includes(x)) };
+  };
+  const ct = chordOf(src);
+  items.push(`<li><b>Its arpeggio:</b> ${esc(MD.tonicQ(src) ? T.pretty(T.chordSymbol(data.root, MD.tonicQ(src))) : r0)} (${esc(ct.map((iv) => nm(semi(iv))).join(' '))}). Land on these.</li>`);
+  if (ivs.length === 7) {
+    const all = [0, 2, 4, 6, 8, 10, 12].map((d) => ivs[d % 7]);
+    items.push(`<li><b>Extended arpeggio:</b> ${esc(all.map((iv, i) => (i < 4 ? T.prettyIv(iv) : ext(iv))).join(' '))} (${esc(all.map((iv) => nm(semi(iv))).join(' '))}): the whole mode in 3rds. Run it up two octaves and back; the top three are the tensions (9, 11, 13).</li>`);
+    for (const [d, label] of [[2, 'From the 3rd'], [4, 'From the 5th']]) {
+      const c = chordAt([d, d + 2, d + 4, d + 6]);
+      items.push(`<li><b>${label}:</b> ${esc(c.name)} (${esc(c.notes)}) = ${esc(c.over)} over ${esc(r0)}. The chord without its root: it floats over the drone.</li>`);
+    }
+  }
+  const tri = MD.triadsIn(src).filter((t) => t.r !== 0 && !t.hasRoot && t.colour && (t.suf === '' || t.suf === 'm')).slice(0, 2);
+  if (tri.length) items.push(`<li><b>Triads with the colour note:</b> ${tri.map((t) => `${esc(nm(t.r) + t.suf)} (${esc(t.pcs.map(nm).join(' '))}) = ${esc(t.pcs.map((x) => ext(MD.ivName(src, x))).join(' '))}`).join('; ')}. Arpeggiate them over the drone.</li>`);
+  const pcs = MD.pcsOf(src), cells = [];
+  for (const r of pcs) for (const [kind, sh] of [['major', [0, 2, 4, 7]], ['minor', [0, 2, 3, 7]]]) { const ps = sh.map((x) => (r + x) % 12); if (ps.every((x) => pcs.includes(x)) && ps.some((x) => col.includes(x))) cells.push({ r, kind, ps }); }
+  if (cells.length) items.push(`<li><b>1‑2‑3‑5 cells with the colour note:</b> ${cells.slice(0, 3).map((c) => `${esc(nm(c.r))} ${c.kind} (${esc(c.ps.map(nm).join(' '))})`).join(', ')}. Four notes at a time, one cell per beat.</li>`);
+  return `<p><b>What to run</b></p><ul class="nb1">${items.join('')}</ul>`;
 }
 // chords to strike in the mode on screen: the vamp, triads over the root pedal, quartal voicings, with grips
 function strikeBlock() {
