@@ -29,7 +29,7 @@ S.game = Object.assign({ groups: [0, 1, 2, 3, 4, 5], areas: ['caged', 'pair', 'n
 S.num = Object.assign({ len: 6, top: 9, style: 'melodic', line: null, hint: true, pool: 'all' }, saved.num || {});
 S.pos = Object.assign({ caged: 0, pair: 0, nps3: 0, neck: 0 }, S.pos);
 S.ch = Object.assign({ q: 'maj7', w: 'arp', area: 'caged', pos: { caged: 0, pair: 0, neck: 0 }, step: 0 }, saved.ch || {});
-S.cont = Object.assign({ cr: 'off', lvl: 1, set: 'r3', speed: 2, area: 'neck', pos: { caged: 0, pair: 0, neck: 0 }, cur: null, prev: null, next: null }, saved.cont || {});
+S.cont = Object.assign({ cr: 'off', lvl: 1, gap: 1, set: 'r3', speed: 2, area: 'neck', pos: { caged: 0, pair: 0, neck: 0 }, cur: null, prev: null, next: null }, saved.cont || {});
 if (!CT.SET_NAME[S.cont.set]) S.cont.set = 'r3';
 S.cont.speed = Math.max(0, Math.min(CT.SPEEDS.length - 1, S.cont.speed));
 if (!['caged', 'pair', 'neck'].includes(S.cont.area)) S.cont.area = 'neck';
@@ -230,7 +230,7 @@ function startRun() {
           if (m.slot === 0 || m.cbar == null) { m.cbar = 0; m.cr = 0; }
           else if (++m.cbar >= contBars()) { m.cbar = 0; m.cr = 0; contSwitch(); switched = true; }
           else m.cr = (m.cr ?? -1) + 1;
-          if (S.cont.cr !== 'off' && m.cr % (2 * CR.CALL_BARS[S.cont.lvl]) === 0) scheduleCall(m, t, at);
+          if (S.cont.cr !== 'off' && m.cr % crCycle() === 0) scheduleCall(m, t, at);
           m.timers.push(setTimeout(() => { if (run === m) { if (switched) render(); else contCount(); } }, at));
         }
         // after a change the pattern waits for the next bar line and starts from its first note
@@ -307,11 +307,15 @@ function contSwitch() {
   CT.advance(S.cont, S.cont.set);
   save(); load(); lit = null; syncDrone();
 }
+// call and response: the call's bars, the reply's (the call's times the space setting), and the whole cycle
+const callBars = () => CR.CALL_BARS[S.cont.lvl];
+const replyBars = () => callBars() * S.cont.gap;
+const crCycle = () => callBars() + replyBars();
 // bars between switches; with call and response on, a switch waits for a call and its reply to finish
 function contBars() {
   const n = CT.SPEEDS[S.cont.speed];
   if (S.cont.cr === 'off') return n;
-  const L = 2 * CR.CALL_BARS[S.cont.lvl];
+  const L = crCycle();
   return Math.ceil(n / L) * L;
 }
 const speedLabel = () => { const n = CT.SPEEDS[S.cont.speed], e = contBars(); return `Every ${e} bar${e > 1 ? 's' : ''} · ${Math.round((e * 4 * 60) / S.bpm)} s${e !== n ? ' (waits for your reply)' : ''}`; };
@@ -638,7 +642,8 @@ function contPanel() {
     <label class="speed"><span>Switch speed</span><div class="sl"><i>Slow</i><input type="range" id="cSpeed" min="0" max="${CT.SPEEDS.length - 1}" step="1" value="${S.cont.speed}"><i>Fast</i></div><b id="cSpeedL">${esc(speedLabel())}</b></label>
     <div class="crbox"><label><span>Call and response</span><select id="cCr">${[['off', 'Off'], ['eye', 'By eye: copy what lights up'], ['ear', 'By ear: copy what you hear']].map(([v, l]) => opt(v, l, S.cont.cr)).join('')}</select></label>
       ${S.cont.cr !== 'off' ? `<div class="chips">${[1, 2, 3].map((l) => `<button data-lvl="${l}" class="${S.cont.lvl === l ? 'on' : ''}">${CR.LEVEL_NAME[l]}</button>`).join('')}</div>
-      <p class="small">A ${CR.CALL_BARS[S.cont.lvl]}-bar riff in the mode, on the click, then ${CR.CALL_BARS[S.cont.lvl]} bar${CR.CALL_BARS[S.cont.lvl] > 1 ? 's' : ''} of space to play it back.${S.cont.cr === 'eye' ? ' The notes light up as they play and stay numbered while it’s your turn.' : ' Nothing lights up: find it by ear.'} Press Start.</p>` : ''}</div>
+      <label class="inl"><span>Space to reply</span><select id="cGap">${[[1, 'Same as the call'], [2, 'Twice as long'], [3, '3 times as long'], [4, '4 times as long']].map(([v, l]) => opt(v, l, S.cont.gap)).join('')}</select></label>
+      <p class="small">A ${callBars()}-bar riff in the mode, on the click, then ${replyBars()} bar${replyBars() > 1 ? 's' : ''} of space to play it back.${S.cont.cr === 'eye' ? ' The notes light up as they play and stay numbered while it’s your turn.' : ' Nothing lights up: find it by ear.'} Press Start.</p>` : ''}</div>
     ${where()}
     <div class="row"><button class="sq" id="dDown">−</button><span class="bpm" id="dBpm">${S.bpm} bpm</span><button class="sq" id="dUp">+</button></div>
     <div class="row tg">
@@ -756,6 +761,7 @@ function bind() {
   if (mcl) mcl.ontoggle = () => { S.cont.mclShut = !mcl.open; save(); };
   $app.querySelectorAll('[data-what]').forEach((b) => (b.onclick = () => { const p = PR[b.dataset.what]; sheet(`${isBest(scId(), p.id) ? '★ ' : ''}${p.name}`, `<div class="howto">${drillText(p)}</div>`); }));
   on('cCr', 'onchange', (e) => { S.cont.cr = e.target.value; crShow = null; crPhase = null; lit = null; if (run) run.cr = null; save(); render(); });
+  on('cGap', 'onchange', (e) => { S.cont.gap = Number(e.target.value); if (run) run.cr = null; save(); render(); });
   $app.querySelectorAll('[data-lvl]').forEach((b) => (b.onclick = () => { S.cont.lvl = Number(b.dataset.lvl); if (run) run.cr = null; save(); render(); }));
   on('cSet', 'onchange', (e) => { S.cont.set = e.target.value; CT.restart(S.cont, S.cont.set); if (run) run.cbar = 0; redo(); });
   on('ctNext', 'onclick', () => { contSwitch(); if (run) run.cbar = 0; render(); });
