@@ -16,6 +16,7 @@ import { spellRoot } from '../fundamentals/core.js';
 import { neck } from './neck.js';
 import { FIT, gripsFor, gripSVG } from './fit.js';
 import { BUILD } from './build.js';
+import * as CT from './continuous.js';
 
 // ---------- state ----------
 const KEY = 'driller.v1';
@@ -26,6 +27,10 @@ S.game = Object.assign({ groups: [0, 1, 2, 3, 4, 5], areas: ['caged', 'pair', 'n
 S.num = Object.assign({ len: 6, top: 9, style: 'melodic', line: null, hint: true, pool: 'all' }, saved.num || {});
 S.pos = Object.assign({ caged: 0, pair: 0, nps3: 0, neck: 0 }, S.pos);
 S.ch = Object.assign({ q: 'maj7', w: 'arp', area: 'caged', pos: { caged: 0, pair: 0, neck: 0 }, step: 0 }, saved.ch || {});
+S.cont = Object.assign({ set: 'r3', speed: 2, area: 'neck', pos: { caged: 0, pair: 0, neck: 0 }, cur: null, prev: null, next: null }, saved.cont || {});
+if (!CT.SET_NAME[S.cont.set]) S.cont.set = 'r3';
+if (!['caged', 'pair', 'neck'].includes(S.cont.area)) S.cont.area = 'neck';
+if (!S.cont.cur || !CT.poolOf(S.cont.set).includes(S.cont.cur)) CT.restart(S.cont, S.cont.set);
 if (!CHORD_NAME[S.ch.q]) S.ch.q = 'maj7';
 if (!BY[S.scale] || !ORDER.includes(S.scale)) S.scale = 'dorian';
 if (!AREA_NAME[S.area]) S.area = 'caged';
@@ -40,9 +45,12 @@ const pickNot = (list, cur) => { const l = list.length > 1 ? list.filter((x) => 
 // ---------- what's on the neck ----------
 let data = null, area = null, pat = null, seed = Math.random(), lit = null, peek = false, twist = null, showAll = false;
 const isCh = () => S.mode === 'chords';
-const curArea = () => (isCh() ? S.ch.area : S.area);
-const posMap = () => (isCh() ? S.ch.pos : S.pos);
-const curIvs = () => (isCh() ? (WK[S.ch.w]?.scaleArea ? ivsOf('ionian') : chordIvs(S.ch.q)) : ivsOf(S.scale));
+const isCont = () => S.mode === 'cont';
+// the scale on screen: Continuous keeps its own, so the Scales tab's choice survives
+const scId = () => (isCont() ? S.cont.cur : S.scale);
+const curArea = () => (isCh() ? S.ch.area : isCont() ? S.cont.area : S.area);
+const posMap = () => (isCh() ? S.ch.pos : isCont() ? S.cont.pos : S.pos);
+const curIvs = () => (isCh() ? (WK[S.ch.w]?.scaleArea ? ivsOf('ionian') : chordIvs(S.ch.q)) : ivsOf(scId()));
 let steps = null; // a voicing workout's grips
 function loadChord() {
   const q = S.ch.q, ivs = chordIvs(q), root = spellRoot(S.key, q);
@@ -74,6 +82,14 @@ function loadChord() {
 function load() {
   showAll = false;
   if (isCh()) return loadChord();
+  if (isCont()) {
+    data = positions(S.cont.cur, S.key, S.cont.area);
+    S.cont.pos[S.cont.area] = Math.min(S.cont.pos[S.cont.area] || 0, data.list.length - 1);
+    area = data.list[S.cont.pos[S.cont.area]];
+    pat = { groups: [] };
+    cachedSeq = null;
+    return;
+  }
   data = positions(S.scale, S.key, S.area);
   S.pos[S.area] = Math.min(S.pos[S.area] || 0, data.list.length - 1);
   area = data.list[S.pos[S.area]];
@@ -83,11 +99,11 @@ function load() {
   cachedSeq = null;
 }
 const rootName = () => T.noteName(data.root, true);
-const titleOf = () => (isCh() ? T.pretty(T.chordSymbol(data.root, S.ch.q)) : `${rootName()} ${nameOf(S.scale)}`);
+const titleOf = () => (isCh() ? T.pretty(T.chordSymbol(data.root, S.ch.q)) : `${rootName()} ${nameOf(scId())}`);
 // note names; a double sharp or flat (C𝄪 in B altered) is shown as the note players call it (D)
 const noteOf = (iv) => { const n = T.transpose(data.root, F.simpleIv(iv)); return T.noteName(Math.abs(n.acc) > 1 ? T.enharmonic(n) : n, true); };
 function role(iv) {
-  const s = semi(iv), colour = !isCh() && (TIPS[S.scale]?.colour || []).some((c) => semi(c) === s);
+  const s = semi(iv), colour = !isCh() && (TIPS[scId()]?.colour || []).some((c) => semi(c) === s);
   if (s === 0) return 'r';
   if (colour) return 'c';
   const d = F.simpleIv(iv).replace(/[^0-9]/g, '');
@@ -138,6 +154,14 @@ function drawNeck() {
     return { string: n.string, fret: n.fret, cls: role(n.iv), ring: semi(n.iv) === 0, lit: isLit(n), tag: tags.get(k), dim: numHint && !tags.has(k),
       label: labels === 'iv' || labels === 'root' ? T.prettyIv(n.iv) : labels === 'note' ? noteOf(n.iv) : '', root: semi(n.iv) === 0 };
   });
+  // continuous: the note that just changed is marked, and where it came from shows as a hollow ring
+  const was = [];
+  if (isCont() && S.cont.prev && BY[S.cont.prev]) {
+    const old = new Set(ivsOf(S.cont.prev).map(semi)), now = new Set(curIvs().map(semi));
+    dots.forEach((d) => { const r = ((F.OPEN[d.string] + d.fret - S.key) % 12 + 12) % 12; if (!old.has(r)) d.cls += ' chg'; });
+    const gone = [...old].filter((x) => !now.has(x));
+    if (gone.length && labels !== 'none') for (let s = 1; s <= 6; s++) for (let f = Math.max(0, area.win.lo - (area.whole ? 0 : 1)); f <= Math.min(19, area.whole ? NECK_TOP : area.win.hi + 1); f++) { const r = ((F.OPEN[s] + f - S.key) % 12 + 12) % 12; if (gone.includes(r)) was.push({ string: s, fret: f, cls: 'was' }); }
+  }
   if (labels === 'root') dots = dots.filter((d) => d.root || d.lit || d.tag);
   if (labels === 'none') dots = dots.filter((d) => d.lit).map((d) => ({ ...d, label: '' }));
   for (const l of lit || []) if (!dots.some((d) => d.string === l.string && d.fret === l.fret)) dots.push({ string: l.string, fret: l.fret, cls: l.chrom ? 'chrom' : role(l.iv), lit: true, label: labels === 'none' ? '' : l.chrom || T.prettyIv(l.iv) });
@@ -153,6 +177,7 @@ function drawNeck() {
   }
   // the rest of the scale, faint, all over the neck
   const ghosts = [];
+  ghosts.push(...was);
   if ((!area.whole || stepNotes) && labels !== 'none') {
     const pcs = new Set(curIvs().map(semi));
     for (let s = 1; s <= 6; s++) for (let f = 0; f <= to; f++) { const r = ((F.OPEN[s] + f - S.key) % 12 + 12) % 12; if (pcs.has(r) && (labels !== 'root' || r === 0)) ghosts.push({ string: s, fret: f, cls: r === 0 ? 'r' : 'x' }); }
@@ -192,6 +217,12 @@ function startRun() {
           deal();
           m.timers.push(setTimeout(() => { if (run === m) render(); }, at));
         }
+        // continuous: count the bars and switch mode on the bar line
+        if (S.mode === 'cont' && down) {
+          if (m.slot === 0 || m.cbar == null) { m.cbar = 0; m.timers.push(setTimeout(() => { if (run === m) contCount(0); }, at)); }
+          else if (++m.cbar >= CT.SPEEDS[S.cont.speed]) { m.cbar = 0; m.timers.push(setTimeout(() => { if (run === m) { contSwitch(); render(); } }, at)); }
+          else { const b = m.cbar; m.timers.push(setTimeout(() => { if (run === m) contCount(b); }, at)); }
+        }
         // after a change the pattern waits for the next bar line and starts from its first note
         if (down && m.wait) { m.idx = 0; m.wait = false; }
         if (!m.wait) {
@@ -224,7 +255,8 @@ function stopRun() {
 function changed() { cachedSeq = null; lit = null; if (run) run.wait = true; }
 function syncDrone() {
   const want = S.drone ? 40 + ((S.key - 4 + 12) % 12) : null;
-  const fifth = curIvs().some((iv) => semi(iv) === 7);
+  // continuous: the root alone, so the drone holds steady while the modes change round it
+  const fifth = !isCont() && curIvs().some((iv) => semi(iv) === 7);
   const k = want == null ? null : want + (fifth ? 'f' : '');
   if (k === droneAt) return;
   if (droneAt != null) A.stopDrone();
@@ -250,6 +282,20 @@ function deal() {
   save(); load(); changed(); syncDrone();
 }
 
+// ---------- continuous ----------
+function contSwitch() {
+  CT.advance(S.cont, S.cont.set);
+  save(); load(); lit = null;
+}
+// the bar counter and, in the last bar before a switch, what's coming
+function contCount(b) {
+  const el = document.getElementById('cCount');
+  if (!el) return;
+  const n = CT.SPEEDS[S.cont.speed];
+  el.innerHTML = countHTML(b, n);
+}
+const countHTML = (b, n) => `<span class="bars">${n <= 16 ? Array.from({ length: n }, (_, i) => `<i class="${i <= b ? 'on' : ''}"></i>`).join('') : ''}</span><span>${b == null ? `Switches every ${n} bar${n > 1 ? 's' : ''}` : `Bar ${b + 1} of ${n}`}</span>${b != null && b >= n - 1 && S.cont.next ? `<b class="nx">Next: ${esc(nameOf(S.cont.next))}</b>` : ''}`;
+
 // ---------- numbers ----------
 function newLine() {
   const { len, top, style } = S.num;
@@ -268,9 +314,9 @@ function newLine() {
 // ---------- the screen ----------
 const $app = document.getElementById('driller');
 const opt = (v, l, cur) => `<option value="${esc(v)}" ${String(cur) === String(v) ? 'selected' : ''}>${esc(l)}</option>`;
-const keyOpts = () => Array.from({ length: 12 }, (_, i) => opt(i, T.noteName(isCh() ? spellRoot(i, S.ch.q) : spell(i, S.scale), true), S.key)).join('');
+const keyOpts = () => Array.from({ length: 12 }, (_, i) => opt(i, T.noteName(isCh() ? spellRoot(i, S.ch.q) : spell(i, scId()), true), S.key)).join('');
 const scaleOpts = () => GROUPS.map(([g, ids]) => `<optgroup label="${esc(g)}">${ids.map((id) => opt(id, `${stars(id)}  ${nameOf(id)}`, S.scale)).join('')}</optgroup>`).join('');
-const areaOpts = () => AREAS.filter(([id]) => !isCh() || id !== 'nps3').map(([id, l]) => opt(id, l, curArea())).join('');
+const areaOpts = () => AREAS.filter(([id]) => !(isCh() || isCont()) || id !== 'nps3').map(([id, l]) => opt(id, l, curArea())).join('');
 const formula = () => `<div class="form">${curIvs().map((iv) => `<span class="${role(iv)}"><b>${esc(T.prettyIv(iv))}</b><small>${esc(noteOf(iv))}</small></span>`).join('')}</div>`;
 // the notes a description refers to, named in this key
 const nameSemis = (x) => { const n = T.transposeSemis(data.root, x); return T.noteName(Math.abs(n.acc) > 1 ? T.enharmonic(n) : n, true); };
@@ -377,7 +423,7 @@ function infoFor(pid) {
 const where = () => `
   <label><span>Where</span><select id="dArea">${areaOpts()}</select></label>
   ${data.list.length > 1 ? `<div class="chips pos">${data.list.map((p, i) => `<button data-pos="${i}" class="${i === posMap()[curArea()] ? 'on' : ''}">${esc(p.short)}</button>`).join('')}</div>` : ''}
-  <div class="sub">${esc(area.title)} · ${esc(area.sub)}</div>`;
+  <div class="sub">${esc(area.title)} · ${esc(isCont() ? area.sub.split(';')[0] : area.sub)}</div>`;
 
 function practiceBlock() {
   const list = practicesFor(S.scale), p = PR[S.prac];
@@ -511,14 +557,56 @@ function numbersPanel() {
     ${transport('Play the line')}`;
 }
 
+// ---------- continuous ----------
+function contPanel() {
+  const id = S.cont.cur, t = TIPS[id] || {}, n = CT.SPEEDS[S.cont.speed];
+  const secs = Math.round((n * 4 * 60) / S.bpm);
+  const ch = S.cont.prev ? CT.diff(S.cont.prev, id) : [];
+  // one note moved: say how; a bigger jump: the new notes and the ones that went
+  const nw = ch.filter((c) => c.to).map((c) => `${T.prettyIv(c.to)} (${noteOf(c.to)})`), gone = ch.filter((c) => c.from).map((c) => T.prettyIv(c.from));
+  const changedHTML = !S.cont.prev ? '' : ch.length === 1
+    ? `<p class="chgd"><span>From ${esc(nameOf(S.cont.prev))}:</span> ${esc(CT.changeText(ch[0], noteOf))}.</p>`
+    : `<p class="chgd"><span>From ${esc(nameOf(S.cont.prev))}:</span> ${nw.length ? `new ${esc(nw.join(', '))}` : ''}${nw.length && gone.length ? '; ' : ''}${gone.length ? `gone ${esc(gone.join(', '))}` : ''}${ch.length ? '' : 'same notes'}.</p>`;
+  const colour = (t.colour || []).map((c) => `${T.prettyIv(c)} (${noteOf(c)})`);
+  const tones = chordOf(id).map((iv) => T.prettyIv(iv)).join(' ');
+  const nb = CT.neighbours(id);
+  const list = practicesFor(id);
+  return `
+    <div class="cap"><b>${esc(titleOf())}</b><span class="capb"><button id="dFit" class="tipsb fitb">Play it over</button><button id="dTips" class="tipsb">Tips</button></span></div>
+    ${RATING[id] ? `<div class="rate"><span>${stars(id)}</span> ${esc(BY[id].feel)}</div>` : ''}
+    <div class="row"><button id="dGo" class="go ${run ? 'on' : ''}">${run ? '■ Stop' : '▶ Start'}</button><button id="ctNext" class="sm nextb">Next ▶</button></div>
+    <div class="ccount" id="cCount">${countHTML(run ? run.cbar ?? null : null, n)}</div>
+    ${formula()}
+    ${changedHTML}
+    <div class="ctips">
+      ${colour.length ? `<p><b>Target</b> ${esc(colour.join(', '))}: the ${esc(nameOf(id))} sound. Land phrases on the chord tones ${esc(tones)}.</p>` : `<p><b>Target</b> the chord tones ${esc(tones)}.</p>`}
+      ${nb.length ? `<p><b>One note away</b></p><ul class="nb1">${nb.map((x) => `<li>${esc(CT.changeText(x.ch, noteOf))} <span>→ ${esc(nameOf(x.id))}</span></li>`).join('')}</ul>` : ''}
+    </div>
+    <div class="things"><b>Things to play</b><ul>${list.map((p) => `<li class="${isBest(id, p.id) ? 'best' : ''}">${isBest(id, p.id) ? '★ ' : ''}${esc(p.name)}</li>`).join('')}</ul></div>
+    <div class="menus">
+      <label class="k"><span>Key</span><select id="dKey">${keyOpts()}</select></label>
+      <label><span>Modes</span><select id="cSet">${CT.SETS.map(([v, l]) => opt(v, l, S.cont.set)).join('')}</select></label>
+    </div>
+    <p class="small">${esc(CT.isLadder(S.cont.set) ? `Each switch moves one rung, so one note changes. Runs keep going brighter or darker, turning back now and then and at the ends${S.cont.set === 'xlad' ? '. The extended ladder adds the melodic minor, harmonic minor and harmonic major modes; it branches, so it sometimes doubles back' : ''}.` : `${CT.poolOf(S.cont.set).length} scales, in random order; each comes up once before any repeats.`)}</p>
+    <label class="speed"><span>Switch speed</span><div class="sl"><i>Slow</i><input type="range" id="cSpeed" min="0" max="${CT.SPEEDS.length - 1}" step="1" value="${S.cont.speed}"><i>Fast</i></div><b id="cSpeedL">Every ${n} bar${n > 1 ? 's' : ''} · ${secs} s</b></label>
+    ${where()}
+    <div class="row"><button class="sq" id="dDown">−</button><span class="bpm" id="dBpm">${S.bpm} bpm</span><button class="sq" id="dUp">+</button></div>
+    <div class="row tg">
+      <button id="dClick" class="${S.click ? 'on' : ''}">Click</button>
+      <button id="dDrone" class="${S.drone ? 'on' : ''}">Drone ${esc(rootName())}</button>
+      <button id="dLab">Show: ${LABEL[S.labels]}</button>
+      ${S.labels === 'none' || S.labels === 'dot' || S.labels === 'root' ? '<button id="dPeek">Peek</button>' : ''}
+    </div>`;
+}
+
 function render() {
   const v = upright();
   $app.className = v ? 'v' : 'h';
-  const panel = S.mode === 'game' ? gamePanel() : S.mode === 'numbers' ? numbersPanel() : isCh() ? chordsPanel() : drillPanel();
+  const panel = S.mode === 'game' ? gamePanel() : S.mode === 'numbers' ? numbersPanel() : isCh() ? chordsPanel() : isCont() ? contPanel() : drillPanel();
   const keepScroll = $app.querySelector('.panel')?.scrollTop || 0;
   $app.innerHTML = `
     <header><h1>Scale Driller <button id="dHelp" class="help" aria-label="What everything does">?</button></h1>
-      <div class="seg">${[['drill', 'Scales'], ['chords', 'Chords'], ['game', 'Game'], ['numbers', 'Numbers']].map(([m, l]) => `<button data-mode="${m}" class="${S.mode === m ? 'on' : ''}">${l}</button>`).join('')}</div>
+      <div class="seg">${[['drill', 'Scales'], ['chords', 'Chords'], ['game', 'Game'], ['numbers', 'Numbers'], ['cont', 'Continuous']].map(([m, l]) => `<button data-mode="${m}" class="${S.mode === m ? 'on' : ''}">${l}</button>`).join('')}</div>
     </header>
     <div class="neckbox"></div>
     <div class="panel">${panel}</div>`;
@@ -539,7 +627,16 @@ function bind() {
   }));
   on('dKey', 'onchange', (e) => { S.key = Number(e.target.value); redo(); });
   on('dScale', 'onchange', (e) => { S.scale = e.target.value; redo(); });
-  on('dArea', 'onchange', (e) => { if (isCh()) S.ch.area = e.target.value; else S.area = e.target.value; redo(); });
+  on('dArea', 'onchange', (e) => { if (isCh()) S.ch.area = e.target.value; else if (isCont()) S.cont.area = e.target.value; else S.area = e.target.value; redo(); });
+  // continuous
+  on('cSet', 'onchange', (e) => { S.cont.set = e.target.value; CT.restart(S.cont, S.cont.set); if (run) run.cbar = 0; redo(); });
+  on('ctNext', 'onclick', () => { contSwitch(); if (run) run.cbar = 0; render(); });
+  on('cSpeed', 'oninput', (e) => {
+    S.cont.speed = Number(e.target.value); save();
+    const n = CT.SPEEDS[S.cont.speed];
+    $('cSpeedL').textContent = `Every ${n} bar${n > 1 ? 's' : ''} · ${Math.round((n * 4 * 60) / S.bpm)} s`;
+    contCount(run ? run.cbar ?? null : null);
+  });
   // chords
   on('cQ', 'onchange', (e) => { S.ch.q = e.target.value; S.ch.step = 0; redo(); });
   const setWk = (id) => { S.ch.w = id; S.ch.step = 0; redo(); };
@@ -612,12 +709,12 @@ function sheet(title, html, onBind) {
   if (onBind) onBind(el, close);
 }
 function openTips() {
-  const t = TIPS[S.scale] || {}, sc = BY[S.scale];
-  const list = practicesFor(S.scale).filter((p) => isBest(S.scale, p.id));
+  const t = TIPS[scId()] || {}, sc = BY[scId()];
+  const list = practicesFor(scId()).filter((p) => isBest(scId(), p.id));
   sheet(titleOf(), `
     ${formula()}
     <p class="feel">${esc(sc.feel)}</p>
-    ${RATING[S.scale] ? `<p class="rate"><span>${stars(S.scale)}</span> ${esc(RATING[S.scale][1])}</p>` : ''}
+    ${RATING[scId()] ? `<p class="rate"><span>${stars(scId())}</span> ${esc(RATING[scId()][1])}</p>` : ''}
     ${t.over ? `<h3>Play it over</h3><p>${esc(t.over)}</p>` : ''}
     ${t.colour ? `<h3>Its colour notes</h3><p>${t.colour.map((c) => `<span class="cn">${esc(T.prettyIv(c))}</span> ${esc(noteOf(c))}`).join(' &nbsp; ')}. Lean on them: they’re what makes it this scale. Green on the neck.</p>` : ''}
     ${t.think ? `<h3>Find it</h3><p>${esc(t.think)}</p>` : ''}
@@ -628,7 +725,7 @@ function openTips() {
 // the chords this scale sounds good over: which chord tone the scale starts on, when it works, and grips for each
 const FROM_NAME = { '1': 'root', b2: '♭9 (a half step above the root)', '2': '2nd (the 9th)', b3: '♭3', '3': '3rd', '4': '4th (the 11th)', '5': '5th', '6': '6th', b7: '♭7', '7': '7th' };
 function openFit() {
-  const list = FIT[S.scale] || [];
+  const list = FIT[scId()] || [];
   const body = list.map(([q, from, ctx]) => {
     const pc = ((S.key - semi(from)) % 12 + 12) % 12, root = spellRoot(pc, q);
     const sym = T.pretty(T.chordSymbol(root, q));
@@ -656,6 +753,7 @@ function openHelp() {
     ${row('Chords', 'One chord in one key, practised in the usual order of priority: the arpeggio through the shape, the arpeggio from every chord tone (3rd and 7th starts first), then shell voicings, drop 2 and drop 3 (for a triad: triad inversions on each string set, then the CAGED forms). Extras come after. Voicing workouts show one grip at a time: step through them with ◀ ▶, or press Start for one grip per bar.')}
     ${row('Game', 'Deals a random scale, key, area and drill. Hold keeps one of them the same on the next deal. New deal can come every few bars while the metronome runs. Game settings choose what gets dealt.')}
     ${row('Numbers', 'A line of scale degrees to play in order, e.g. 1 3 5 9 7 4. 8 and above are an octave up (9 is the 2nd an octave higher). The line stays put while ◀ ▶ change the scale, so the same shape of melody comes out in each scale. A crossed-out number isn’t in that scale: skip it. Show the line numbers its notes on the neck in order.')}
+    ${row('Continuous', 'Pick a key and the mode changes by itself every few bars over a root drone, on the bar line. Modes: random from a set (every scale, three stars and up, four stars and up, the seven major modes), or the ladder: the seven modes from brightest (Lydian) to darkest (Locrian), one rung per switch so only one note changes. The extended ladder adds the melodic minor, harmonic minor and harmonic major modes. The note that just changed has a white outline on the neck; a hollow ring shows where it was. In the last bar before a switch, Next shows what is coming. Next ▶ switches straight away.')}
     ${row('Tips', 'For this scale: what to play it over, its colour notes, how to find it, how to practise it, and its best drills.')}
   `);
 }
