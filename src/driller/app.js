@@ -33,7 +33,7 @@ S.cont = Object.assign({ auto: true, cr: 'off', lvl: 1, gap: 1, set: 'r3', speed
 if (!CT.SET_NAME[S.cont.set]) S.cont.set = 'r3';
 S.cont.speed = Math.max(0, Math.min(CT.SPEEDS.length - 1, S.cont.speed));
 if (!['caged', 'pair', 'neck'].includes(S.cont.area)) S.cont.area = 'neck';
-if (!S.cont.cur || !CT.poolOf(S.cont.set).includes(S.cont.cur)) CT.restart(S.cont, S.cont.set);
+if (!S.cont.cur || !BY[S.cont.cur]) CT.restart(S.cont, S.cont.set);
 if (!CHORD_NAME[S.ch.q]) S.ch.q = 'maj7';
 if (!BY[S.scale] || !ORDER.includes(S.scale)) S.scale = 'dorian';
 if (!AREA_NAME[S.area]) S.area = 'caged';
@@ -54,7 +54,10 @@ let data = null, area = null, pat = null, seed = Math.random(), lit = null, peek
 const isCh = () => S.mode === 'chords';
 const isCont = () => S.mode === 'cont';
 // the scale on screen: Modal Mode keeps its own, so the Scales tab's choice survives
-const scId = () => (isCont() ? S.cont.cur : S.scale);
+// modal mode can show a quick switch for a moment (tmp: { id, r }, r semitones above the key) and come back
+let tmp = null;
+const scId = () => (isCont() ? (tmp ? tmp.id : S.cont.cur) : S.scale);
+const keyNow = () => (isCont() && tmp ? (S.key + tmp.r) % 12 : S.key);
 const curArea = () => (isCh() ? S.ch.area : isCont() ? S.cont.area : S.area);
 const posMap = () => (isCh() ? S.ch.pos : isCont() ? S.cont.pos : S.pos);
 const curIvs = () => (isCh() ? (WK[S.ch.w]?.scaleArea ? ivsOf('ionian') : chordIvs(S.ch.q)) : ivsOf(scId()));
@@ -90,7 +93,7 @@ function load() {
   showAll = false;
   if (isCh()) return loadChord();
   if (isCont()) {
-    data = positions(S.cont.cur, S.key, S.cont.area);
+    data = positions(scId(), keyNow(), S.cont.area);
     S.cont.pos[S.cont.area] = Math.min(S.cont.pos[S.cont.area] || 0, data.list.length - 1);
     area = data.list[S.cont.pos[S.cont.area]];
     pat = { groups: [] };
@@ -165,11 +168,14 @@ function drawNeck() {
   });
   // continuous: the note that just changed is marked, and where it came from shows as a hollow ring
   const was = [];
-  if (isCont() && S.cont.prev && BY[S.cont.prev]) {
-    const old = new Set(ivsOf(S.cont.prev).map(semi)), now = new Set(curIvs().map(semi));
-    dots.forEach((d) => { const r = ((F.OPEN[d.string] + d.fret - S.key) % 12 + 12) % 12; if (!old.has(r)) d.cls += ' chg'; });
-    const gone = [...old].filter((x) => !now.has(x));
-    if (gone.length && labels !== 'none') for (let s = 1; s <= 6; s++) for (let f = Math.max(0, area.win.lo - (area.whole ? 0 : 1)); f <= Math.min(19, area.whole ? NECK_TOP : area.win.hi + 1); f++) { const r = ((F.OPEN[s] + f - S.key) % 12 + 12) % 12; if (gone.includes(r)) was.push({ string: s, fret: f, cls: 'was' }); }
+  // against the mode you were in (or, during a quick switch, your home mode), by absolute pitch class
+  const fromId = isCont() ? (tmp ? S.cont.cur : S.cont.prev) : null;
+  if (fromId && BY[fromId]) {
+    const abs = (ivs, k) => new Set(ivs.map((iv) => (semi(iv) + k) % 12));
+    const old = abs(ivsOf(fromId), S.key), now = abs(curIvs(), keyNow());
+    const pc = (s, f) => (F.OPEN[s] + f) % 12;
+    dots.forEach((d) => { if (!old.has(pc(d.string, d.fret))) d.cls += ' chg'; });
+    if (labels !== 'none' && [...old].some((x) => !now.has(x))) for (let s = 1; s <= 6; s++) for (let f = Math.max(0, area.win.lo - (area.whole ? 0 : 1)); f <= Math.min(19, area.whole ? NECK_TOP : area.win.hi + 1); f++) { const p = pc(s, f); if (old.has(p) && !now.has(p)) was.push({ string: s, fret: f, cls: 'was' }); }
   }
   if (labels === 'root') dots = dots.filter((d) => d.root || d.lit || d.tag);
   if (labels === 'none') dots = dots.filter((d) => d.lit || d.tag).map((d) => ({ ...d, label: '' }));
@@ -190,7 +196,7 @@ function drawNeck() {
   ghosts.push(...was);
   if ((!area.whole || stepNotes) && labels !== 'none') {
     const pcs = new Set(curIvs().map(semi));
-    for (let s = 1; s <= 6; s++) for (let f = 0; f <= to; f++) { const r = ((F.OPEN[s] + f - S.key) % 12 + 12) % 12; if (pcs.has(r) && (labels !== 'root' || r === 0)) ghosts.push({ string: s, fret: f, cls: r === 0 ? 'r' : 'x' }); }
+    for (let s = 1; s <= 6; s++) for (let f = 0; f <= to; f++) { const r = ((F.OPEN[s] + f - keyNow()) % 12 + 12) % 12; if (pcs.has(r) && (labels !== 'root' || r === 0)) ghosts.push({ string: s, fret: f, cls: r === 0 ? 'r' : 'x' }); }
   }
   const showWin = !area.whole && (!stepNotes || WK[S.ch.w].usesArea);
   box.innerHTML = neck({ dir: v ? 'v' : 'h', from, to, win: showWin ? area.win : null, ghosts, dots });
@@ -270,7 +276,7 @@ function stopRun() {
 function changed() { cachedSeq = null; lit = null; if (run) run.wait = true; }
 function syncDrone() {
   const want = S.drone ? 40 + ((S.key - 4 + 12) % 12) : null;
-  const pcs = curIvs().map(semi);
+  const pcs = (isCont() ? ivsOf(S.cont.cur) : curIvs()).map(semi);
   if (want != null && S.tanpura) {
     // the tanpura's first string: with the 5th on, Pa (the 5th) if the scale has one, else Ma (the 4th); else Sa
     const first = !S.fifth ? 0 : pcs.includes(7) ? 7 : pcs.includes(5) ? 5 : 0;
@@ -309,6 +315,7 @@ function deal() {
 // ---------- continuous ----------
 function contSwitch() {
   CT.advance(S.cont, S.cont.set);
+  tmp = null;
   save(); load(); lit = null; syncDrone();
 }
 // call and response: the call's bars, the reply's (the call's times the space setting), and the whole cycle
@@ -326,7 +333,7 @@ const speedLabel = () => { const n = CT.SPEEDS[S.cont.speed], e = contBars(); re
 // call and response: play a riff from this downbeat, light it (by eye), then leave the same time for the reply
 let crPhase = null, crShow = null;
 function scheduleCall(m, t, at) {
-  const call = CR.makeCall(S.cont.cur, area.path, S.cont.lvl);
+  const call = CR.makeCall(scId(), area.path, S.cont.lvl);
   if (!call.length) return;
   const six = 60 / S.bpm / 4, eye = S.cont.cr === 'eye', c = A.audioCtx();
   m.timers.push(setTimeout(() => { if (run === m) { crPhase = 'listen'; crShow = null; lit = null; drawNeck(); contCount(); } }, at));
@@ -611,12 +618,12 @@ function numbersPanel() {
 
 // ---------- continuous ----------
 function contPanel() {
-  const id = S.cont.cur, t = TIPS[id] || {}, n = CT.SPEEDS[S.cont.speed];
+  const id = scId(), t = TIPS[id] || {}, n = CT.SPEEDS[S.cont.speed];
   const secs = Math.round((n * 4 * 60) / S.bpm);
-  const ch = S.cont.prev ? CT.diff(S.cont.prev, id) : [];
+  const ch = S.cont.prev && !tmp ? CT.diff(S.cont.prev, id) : [];
   // one note moved: say how; a bigger jump: the new notes and the ones that went
   const nw = ch.filter((c) => c.to).map((c) => `${T.prettyIv(c.to)} (${noteOf(c.to)})`), gone = ch.filter((c) => c.from).map((c) => T.prettyIv(c.from));
-  const changedHTML = !S.cont.prev ? '' : ch.length === 1
+  const changedHTML = tmp ? `<p class="chgd"><span>Quick switch from ${esc(T.noteName(homeRoot(), true))} ${esc(nameOf(S.cont.cur))}:</span> notes outlined in white on the neck are the ones that changed. Tap ↩ to go back.</p>` : !S.cont.prev ? '' : ch.length === 1
     ? `<p class="chgd"><span>From ${esc(nameOf(S.cont.prev))}:</span> ${esc(CT.changeText(ch[0], noteOf))}.</p>`
     : `<p class="chgd"><span>From ${esc(nameOf(S.cont.prev))}:</span> ${nw.length ? `new ${esc(nw.join(', '))}` : ''}${nw.length && gone.length ? '; ' : ''}${gone.length ? `gone ${esc(gone.join(', '))}` : ''}${ch.length ? '' : 'same notes'}.</p>`;
   const colour = (t.colour || []).map((c) => `${T.prettyIv(c)} (${noteOf(c)})`);
@@ -627,6 +634,7 @@ function contPanel() {
     <div class="cap"><b>${esc(titleOf())}</b><span class="capb"><button id="dFit" class="tipsb fitb">Play it over</button><button id="dTips" class="tipsb">Tips</button></span></div>
     ${RATING[id] ? `<div class="rate"><span>${stars(id)}</span> ${esc(BY[id].feel)}</div>` : ''}
     <div class="row"><button id="dGo" class="go ${run ? 'on' : ''}">${run ? '■ Stop' : '▶ Start'}</button><button id="ctNext" class="sm nextb">Next ▶</button></div>
+    <label class="jump"><span>Mode</span><select id="cJump">${GROUPS.map(([g, ids]) => `<optgroup label="${esc(g)}">${ids.map((x) => opt(x, `${stars(x)}  ${nameOf(x)}`, S.cont.cur)).join('')}</optgroup>`).join('')}</select></label>
     <div class="row tg"><button id="cAuto" class="${S.cont.auto ? 'on' : ''}">${S.cont.auto ? 'Switching on' : 'Switching off'}</button></div>
     <div class="ccount" id="cCount">${countHTML(run ? run.cbar ?? null : null, contBars())}</div>
     ${formula()}
@@ -724,36 +732,46 @@ const SW = {
   hd: [['locrian', 0, 'the half-diminished sound with its ♭9'], ['locrian-n2', 0, 'the smoother natural 9'], ['phrygian', 0, 'a moment of a stable 5th'], ['altered', 0, 'the altered colour']],
   dim: [['dim-wh', 0, 'the diminished chord’s own scale'], ['dim-hw', 0, 'from the root, a dominant ♭9 sound'], ['whole-tone', 0, 'another symmetrical scale, all whole steps']],
 };
-function switchBlock(id) {
+// the quick switches for a mode, named from the home key: [{ sc, r, why, ch }]
+function switchList(id) {
   const kinds = Object.keys(SW_KIND).filter((k) => SW_KIND[k].includes(id));
   if (id === 'phryg-dom') kinds.unshift('phr');
-  const name = (r, sc) => `${nameSemis(r)} ${nameOf(sc)}`;
-  const items = [];
-  const seen = new Set([id + ':0']);
-  // the same notes heard from another root: the parent scales and the relative pentatonic
+  const out = [], seen = new Set([id + ':0']);
   const pcs = MD.pcsOf(id).join();
   for (const par of ['ionian', 'mel-min', 'harm-min', 'harm-maj', 'maj-pent', 'min-pent']) for (let r = 1; r < 12; r++) {
     if (MD.pcsOf(par).map((x) => (x + r) % 12).sort((a, b) => a - b).join() !== pcs || seen.has(par + ':' + r)) continue;
     seen.add(par + ':' + r);
-    items.push(`<li><b>${esc(name(r, par))}</b>: the same notes from another home. Think in its shapes for a bar for fresh lines, then come back to ${esc(rootName())}.</li>`);
+    out.push({ sc: par, r, why: `the same notes from another home. Think in its shapes for a bar for fresh lines, then come back`, ch: '', same: true });
   }
   for (const k of kinds) for (const [sc, r, why] of SW[k]) {
-    if (seen.has(sc + ':' + r) || !BY[sc]) continue;
+    if (seen.has(sc + ':' + r) || !BY[sc] || out.length >= 7) continue;
     seen.add(sc + ':' + r);
     const d = r === 0 ? CT.diff(id, sc) : [];
     // one note: say how it moves; more: the new notes and the ones that go
     const bySemi = (a, b) => semi(a) - semi(b);
     const nw = d.filter((c) => c.to).map((c) => c.to).sort(bySemi).map(T.prettyIv), gone = d.filter((c) => c.from).map((c) => c.from).sort(bySemi).map(T.prettyIv);
-    const ch = d.length === 1 ? ` (${CT.changeText(d[0])})` : d.length ? ` (${[nw.length ? `new ${nw.join(', ')}` : '', gone.length ? `gone ${gone.join(', ')}` : ''].filter(Boolean).join('; ')})` : '';
-    items.push(`<li><b>${esc(name(r, sc))}</b>: ${esc(why)}${esc(ch)}.</li>`);
-    if (items.length >= 7) break;
+    const ch = d.length === 1 ? CT.changeText(d[0]) : d.length ? [nw.length ? `new ${nw.join(', ')}` : '', gone.length ? `gone ${gone.join(', ')}` : ''].filter(Boolean).join('; ') : '';
+    out.push({ sc, r, why, ch });
   }
-  items.push(`<li><b>${esc(name(1, id))}</b>: the same scale a half step up. Side-slip out for a beat, then resolve back down; it sounds deliberate if the phrase is strong.</li>`);
-  return `<p><b>Quick switches</b> <span class="muted">flip in for a beat or a bar, then come back</span></p><ul class="nb1">${items.join('')}</ul>`;
+  out.push({ sc: id, r: 1, why: 'the same scale a half step up. Side-slip out for a beat, then resolve back down; it sounds deliberate if the phrase is strong', ch: '', slip: true });
+  return out;
+}
+const homeRoot = () => spell(S.key, S.cont.cur);
+const swRoot = (r) => { const n = T.transposeSemis(homeRoot(), r); return T.noteName(Math.abs(n.acc) > 1 ? T.enharmonic(n) : n, true); };
+const shortName = (sc) => nameOf(sc).replace(/ \(.*\)$/, '');
+function switchBlock(id) {
+  const items = switchList(id).map((x) => `<li><b>${esc(swRoot(x.r))} ${esc(nameOf(x.sc))}</b>: ${esc(x.why)}${x.same ? ` to ${esc(T.noteName(homeRoot(), true))}` : ''}${x.ch ? ` (${esc(x.ch)})` : ''}.</li>`);
+  return `<p><b>Quick switches</b> <span class="muted">flip in for a beat or a bar, then come back (or tap them by the neck)</span></p><ul class="nb1">${items.join('')}</ul>`;
+}
+// the quick-switch buttons by the neck: tap one to show it, tap again (or ↩) to come back
+function quickBar() {
+  const list = switchList(S.cont.cur);
+  const on = (x) => tmp && tmp.id === x.sc && tmp.r === x.r;
+  return `<div class="qsw">${tmp ? `<button class="back" data-qback="1">↩ ${esc(T.noteName(homeRoot(), true))} ${esc(shortName(S.cont.cur))}</button>` : `<span class="ql">Quick switch</span>`}${list.map((x) => `<button data-qs="${x.sc}:${x.r}" class="${on(x) ? 'on' : ''}">${x.r ? `${esc(swRoot(x.r))} ` : ''}${esc(shortName(x.sc))}</button>`).join('')}</div>`;
 }
 // chords to strike in the mode on screen: the vamp, triads over the root pedal, quartal voicings, with grips
 function strikeBlock() {
-  const id = S.cont.cur, src = MD.CHORD_SRC[id] || id;
+  const id = scId(), src = MD.CHORD_SRC[id] || id;
   const col = (TIPS[src]?.colour || []).map(semi);
   const r0 = rootName(), fig = (notes, cap) => (notes ? `<figure>${gripSVG(notes, null)}<figcaption>${esc(cap)}</figcaption></figure>` : '');
   const triName = (t) => `${T.pretty(nameSemis(t.r))}${t.suf}`;
@@ -794,7 +812,7 @@ function strikeBlock() {
 }
 // the 1-2-3-5 cell: which ones live in this mode, what each says over the root, and how to practise them
 function cellBlock() {
-  const id = S.cont.cur, src = MD.CHORD_SRC[id] || id, pcs = MD.pcsOf(src), r0 = rootName();
+  const id = scId(), src = MD.CHORD_SRC[id] || id, pcs = MD.pcsOf(src), r0 = rootName();
   const col = (TIPS[src]?.colour || []).map(semi);
   const cells = [];
   for (const r of pcs) for (const [kind, sh] of [['major', [0, 2, 4, 7]], ['minor', [0, 2, 3, 7]]]) {
@@ -819,7 +837,7 @@ function cellBlock() {
 }
 // how McLaughlin approaches a mode over a drone, with this mode's notes filled in
 function mclBlock() {
-  const id = S.cont.cur, src = MD.CHORD_SRC[id] || id, r0 = rootName();
+  const id = scId(), src = MD.CHORD_SRC[id] || id, r0 = rootName();
   const t = TIPS[src] || {}, col = (t.colour || [])[0];
   const colTxt = col ? `${noteOf(col)} (the ${T.prettyIv(col)})` : null;
   const par = MD.PARENT[src];
@@ -859,6 +877,7 @@ function render() {
       <div class="seg">${[['drill', 'Scales'], ['chords', 'Chords'], ['game', 'Game'], ['numbers', 'Numbers'], ['cont', 'Modal Mode']].map(([m, l]) => `<button data-mode="${m}" class="${S.mode === m ? 'on' : ''}">${l}</button>`).join('')}</div>
     </header>
     <div class="neckbox"></div>
+    ${isCont() ? quickBar() : ''}
     <div class="panel">${panel}</div>`;
   $app.querySelector('.panel').scrollTop = keepScroll;
   drawNeck();
@@ -883,6 +902,18 @@ function bind() {
   if (mcl) mcl.ontoggle = () => { S.cont.mclShut = !mcl.open; save(); };
   $app.querySelectorAll('[data-what]').forEach((b) => (b.onclick = () => { const p = PR[b.dataset.what]; sheet(`${isBest(scId(), p.id) ? '★ ' : ''}${p.name}`, `<div class="howto">${drillText(p)}</div>`); }));
   on('cCr', 'onchange', (e) => { S.cont.cr = e.target.value; crShow = null; crPhase = null; lit = null; if (run) run.cr = null; save(); render(); });
+  on('cJump', 'onchange', (e) => {
+    if (e.target.value === S.cont.cur) return;
+    S.cont.prev = S.cont.cur; S.cont.cur = e.target.value; S.cont.next = CT.stepFrom(S.cont, S.cont.set);
+    tmp = null; if (run) run.cbar = 0;
+    save(); load(); lit = null; syncDrone(); render();
+  });
+  $app.querySelectorAll('[data-qs]').forEach((b) => (b.onclick = () => {
+    const [id, r] = b.dataset.qs.split(':');
+    tmp = tmp && tmp.id === id && tmp.r === Number(r) ? null : { id, r: Number(r) };
+    load(); lit = null; render();
+  }));
+  $app.querySelectorAll('[data-qback]').forEach((b) => (b.onclick = () => { tmp = null; load(); lit = null; render(); }));
   on('cAuto', 'onclick', () => { S.cont.auto = !S.cont.auto; if (run) run.cbar = 0; save(); render(); });
   on('cGap', 'onchange', (e) => { S.cont.gap = Number(e.target.value); if (run) run.cr = null; save(); render(); });
   $app.querySelectorAll('[data-lvl]').forEach((b) => (b.onclick = () => { S.cont.lvl = Number(b.dataset.lvl); if (run) run.cr = null; save(); render(); }));

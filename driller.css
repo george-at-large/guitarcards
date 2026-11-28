@@ -151,13 +151,13 @@ button:disabled { opacity: .35; }
 .sb .small { font-size: 13px; color: var(--muted); margin-top: 8px; }
 
 /* upright: the neck down the left, the controls in a scrolling column beside it */
-#driller.v { display: grid; grid-template-columns: min(41vw, 240px) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); column-gap: 10px; height: 100dvh; overflow: hidden; padding-left: 8px; padding-right: 10px; padding-bottom: calc(6px + env(safe-area-inset-bottom)); }
+#driller.v { display: grid; grid-template-columns: min(41vw, 240px) minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); column-gap: 10px; height: 100dvh; overflow: hidden; padding-left: 8px; padding-right: 10px; padding-bottom: calc(6px + env(safe-area-inset-bottom)); }
 #driller.v header { grid-column: 2; grid-row: 1; flex-direction: column; align-items: stretch; gap: 6px; margin-bottom: 8px; }
 #driller.v h1 { font-size: 15px; color: var(--muted); }
 #driller.v .seg button { flex: 1; padding: 8px 2px; font-size: 13.5px; }
-#driller.v .neckbox { grid-column: 1; grid-row: 1 / span 2; overflow: hidden; display: flex; align-items: flex-start; }
+#driller.v .neckbox { grid-column: 1; grid-row: 1 / span 3; overflow: hidden; display: flex; align-items: flex-start; }
 #driller.v .neck.v { width: 100%; height: auto; max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 20px); }
-#driller.v .panel { grid-column: 2; grid-row: 2; min-height: 0; overflow-y: auto; gap: 9px; padding-bottom: 20px; -webkit-overflow-scrolling: touch; }
+#driller.v .panel { grid-column: 2; grid-row: 3; min-height: 0; overflow-y: auto; gap: 9px; padding-bottom: 20px; -webkit-overflow-scrolling: touch; }
 #driller.v .cap b { font-size: 19px; }
 #driller.v .menus { flex-direction: column; gap: 8px; }
 #driller.v .menus label.k { flex: 1; }
@@ -314,3 +314,18 @@ button:disabled { opacity: .35; }
 .ccount .prog { flex: 0 0 90px; height: 8px; border-radius: 4px; background: var(--surface2); border: 1px solid var(--line); overflow: hidden; }
 .ccount .prog i { display: block; height: 100%; background: var(--amber); }
 .ctips .muted { color: var(--muted); font-weight: 400; font-size: 12.5px; }
+
+/* quick switches by the neck */
+.qsw { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin: 8px 0 0; }
+.qsw .ql { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin-right: 2px; }
+.qsw button { padding: 6px 9px; font-size: 13px; border-radius: 10px; }
+.qsw button.on { background: rgba(126, 224, 138, 0.18); color: var(--green); border-color: rgba(126, 224, 138, 0.5); }
+.qsw .back { color: var(--amber); border-color: rgba(255, 181, 71, 0.5); background: rgba(255, 181, 71, 0.1); }
+#driller.v .qsw { grid-column: 2; grid-row: 2; margin: 0 0 8px; }
+#driller.h .qsw { max-width: 640px; margin: 8px auto 0; }
+.jump { display: flex; flex-direction: column; gap: 4px; }
+.jump > span { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+#driller.v .qsw { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding-bottom: 2px; }
+#driller.v .qsw::-webkit-scrollbar { display: none; }
+#driller.v .qsw .ql { display: none; }
+#driller.v .qsw button { flex: none; white-space: nowrap; padding: 6px 8px; font-size: 12.5px; }
