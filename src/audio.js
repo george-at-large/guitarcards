@@ -418,6 +418,81 @@ export function stopDrone() {
 }
 export const droneOn = () => !!drone;
 
+// ---------- tanpura ----------
+// A synthesised tanpura: four strings plucked in turn, over and over (Pa or Ma, Sa, Sa, low Sa), each a bright
+// sawtooth-like tone whose jawari "buzz" is a narrow band of upper harmonics that blooms and sweeps up after the
+// pluck. first: semitones above the low Sa for the first string (7 = Pa, 5 = Ma, 0 = Sa).
+let tanpura = null;
+let tanWave = null;
+function tanpuraWave(c) {
+  if (tanWave) return tanWave;
+  const N = 48, re = new Float32Array(N + 1), im = new Float32Array(N + 1);
+  for (let n = 1; n <= N; n++) im[n] = Math.pow(n, -0.75) * (n % 7 === 0 ? 0.6 : 1);
+  tanWave = c.createPeriodicWave(re, im);
+  return tanWave;
+}
+function tanpuraPluck(midi, t, out) {
+  const c = audioCtx(), f = hz(midi), dur = 7.5;
+  const env = c.createGain();
+  env.gain.setValueAtTime(0.0001, t);
+  env.gain.exponentialRampToValueAtTime(1, t + 0.012);
+  env.gain.exponentialRampToValueAtTime(0.35, t + 1.2);
+  env.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+  env.connect(out);
+  const src = c.createGain(); src.gain.value = 0.5;
+  [-4, 3].forEach((cents) => {
+    const o = c.createOscillator(); o.setPeriodicWave(tanpuraWave(c)); o.frequency.value = f; o.detune.value = cents;
+    o.connect(src); o.start(t); o.stop(t + dur + 0.1);
+  });
+  // the string's body: warm, the top rolled off
+  const body = c.createBiquadFilter(); body.type = 'lowpass'; body.Q.value = 0.5;
+  body.frequency.setValueAtTime(Math.min(9000, f * 9), t); body.frequency.exponentialRampToValueAtTime(Math.min(6000, f * 3), t + dur);
+  const bodyG = c.createGain(); bodyG.gain.value = 0.55;
+  src.connect(body).connect(bodyG).connect(env);
+  // the jawari: two narrow bands of harmonics that sweep up and swell after the attack
+  [[5, 16, 0.9], [9, 26, 0.5]].forEach(([a, b, amp]) => {
+    const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 7;
+    bp.frequency.setValueAtTime(Math.min(10000, f * a), t);
+    bp.frequency.exponentialRampToValueAtTime(Math.min(12000, f * b), t + 2.6);
+    bp.frequency.exponentialRampToValueAtTime(Math.min(12000, f * (a + b) / 2), t + dur);
+    const g = c.createGain();
+    g.gain.setValueAtTime(amp * 0.25, t);
+    g.gain.linearRampToValueAtTime(amp * 1.6, t + 0.7);
+    g.gain.linearRampToValueAtTime(amp * 0.8, t + dur);
+    src.connect(bp).connect(g).connect(env);
+  });
+}
+export function startTanpura(midi, first = 7) {
+  stopTanpura();
+  const c = audioCtx();
+  const out = c.createGain(); out.gain.value = 0.11;
+  out.connect(master);
+  if (hallIn) { const send = c.createGain(); send.gain.value = 0.35; out.connect(send).connect(hallIn); }
+  const tp = { out, midi, first, next: c.currentTime + 0.1, i: 0, timer: null };
+  // one round: the first string, Sa, Sa, then the low Sa, and a breath before it starts again
+  const OFF = [0, 0.95, 1.75, 2.55], CYCLE = 4;
+  const tick = () => {
+    while (tp.next < c.currentTime + 0.3) {
+      const k = tp.i % 4, m = [tp.midi + tp.first, tp.midi + 12, tp.midi + 12, tp.midi][k];
+      tanpuraPluck(m, tp.next + (Math.random() - 0.5) * 0.02, out);
+      tp.i++;
+      tp.next += k === 3 ? CYCLE - OFF[3] : OFF[k + 1] - OFF[k];
+    }
+  };
+  tp.timer = setInterval(tick, 60); tick();
+  tanpura = tp;
+}
+export function setTanpuraFirst(first) { if (tanpura) tanpura.first = first; }
+export function stopTanpura() {
+  if (!tanpura) return;
+  const c = audioCtx(), tp = tanpura; tanpura = null;
+  clearInterval(tp.timer);
+  tp.out.gain.setValueAtTime(tp.out.gain.value, c.currentTime);
+  tp.out.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + 1.2);
+  setTimeout(() => tp.out.disconnect(), 1500);
+}
+export const tanpuraOn = () => !!tanpura;
+
 // ---------- metronome ----------
 let metro = null;
 export function startMetronome(opts) {

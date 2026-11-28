@@ -201,9 +201,9 @@ export function gripSVG(notes, q) {
   for (let s = 1; s <= 6; s++) if (!used.has(s)) svg += `<text x="${sx(s)}" y="${y0 - 10}" text-anchor="middle" class="gx">×</text>`;
   for (const n of notes) {
     const lab = T.prettyIv(n.iv);
-    if (n.fret === 0) { svg += `<g class="gdot open ${cls(n.iv)}"><circle cx="${sx(n.string)}" cy="${y0 - 14}" r="9"/><text x="${sx(n.string)}" y="${y0 - 10.5}" text-anchor="middle">${esc(lab)}</text></g>`; continue; }
+    if (n.fret === 0) { svg += `<g class="gdot open ${n.c ? 'c' : cls(n.iv)}"><circle cx="${sx(n.string)}" cy="${y0 - 14}" r="9"/><text x="${sx(n.string)}" y="${y0 - 10.5}" text-anchor="middle">${esc(lab)}</text></g>`; continue; }
     const cy = y0 + (n.fret - from + 0.5) * fh;
-    svg += `<g class="gdot ${cls(n.iv)}"><circle cx="${sx(n.string)}" cy="${cy}" r="11.5"/><text x="${sx(n.string)}" y="${cy + 4}" text-anchor="middle">${esc(lab)}</text></g>`;
+    svg += `<g class="gdot ${n.c ? 'c' : cls(n.iv)}"><circle cx="${sx(n.string)}" cy="${cy}" r="11.5"/><text x="${sx(n.string)}" y="${cy + 4}" text-anchor="middle">${esc(lab)}</text></g>`;
   }
   return svg + '</svg>';
 }
