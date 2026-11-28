@@ -44,29 +44,43 @@ export function quartals(id) {
 // a note's interval name in this mode (E in G Dorian is 6)
 const ivName = (id, s) => ivsOf(id).find((iv) => semi(iv) === s) || ['1', 'b2', '2', 'b3', '3', '4', 'b5', '5', 'b6', '6', 'b7', '7'][s];
 
-// a grip for a triad over the mode's root in the bass: the root on the low E or A string (open if it's there), the
-// triad on three strings above it, close to the bass note
-export function pedalGrip(id, keyPc, triPcs, col) {
-  const out = [];
+// a grip for some notes over the mode's root in the bass: the root on the low E or A string (open if it's there), the
+// notes (semitones above the root, 0 allowed for the octave) one per string on the strings above it, close to the bass
+export function voiceOver(id, keyPc, ups, col) {
+  const k = ups.length;
   const basses = [];
   for (const s of [6, 5]) { const f = ((keyPc - F.OPEN[s]) % 12 + 12) % 12; basses.push({ s, f }); if (f + 12 <= 12) basses.push({ s, f: f + 12 }); }
-  let best = null;
-  for (const b of basses) for (const set of [[4, 3, 2], [3, 2, 1]]) {
-    const lo = Math.max(0, b.f - 3), hi = Math.min(15, b.f + 5);
-    const opts = (s) => { const r = []; for (let f = lo; f <= hi; f++) { const p = ((F.OPEN[s] + f - keyPc) % 12 + 12) % 12; if (triPcs.includes(p)) r.push({ string: s, fret: f, p }); } return r; };
-    const [A, B, C] = set.map(opts);
-    for (const a of A) for (const bb of B) for (const c of C) {
-      if (new Set([a.p, bb.p, c.p]).size !== 3) continue;
-      const fr = [a.fret, bb.fret, c.fret].filter((x) => x > 0).concat(b.f > 0 ? [b.f] : []);
-      const span = fr.length ? Math.max(...fr) - Math.min(...fr) : 0;
-      if (span > 3) continue;
-      const cost = span + Math.abs((a.fret + bb.fret + c.fret) / 3 - b.f) * 0.7 + b.f * 0.35 + (b.s === 5 ? 0.5 : 0);
-      if (!best || cost < best.cost) best = { cost, notes: [{ string: b.s, fret: b.f, iv: '1' }, ...[a, bb, c].map((n) => ({ string: n.string, fret: n.fret, iv: ivName(id, n.p), c: col.includes(n.p) }))] };
-    }
+  // string sets: k strings above the bass, consecutive, or skipping the one next to the bass
+  const sets = [];
+  for (const b of basses) for (let top = b.s - 1; top >= 1; top--) {
+    const run = Array.from({ length: k }, (_, i) => top - i);
+    if (run[k - 1] < 1) continue;
+    if (top === b.s - 1 || top === b.s - 2) sets.push({ b, run });
   }
-  if (best) out.push(best.notes);
-  return out[0] || null;
+  let best = null;
+  const perms = (a) => (a.length <= 1 ? [a] : a.flatMap((x, i) => perms([...a.slice(0, i), ...a.slice(i + 1)]).map((r) => [x, ...r])));
+  for (const { b, run } of sets) for (const order of perms(ups)) {
+    const notes = [];
+    let ok = true;
+    for (let i = 0; i < k && ok; i++) {
+      const s = run[i], want = order[i];
+      // the fret on this string nearest the bass that gives this note
+      let f = ((keyPc + want - F.OPEN[s]) % 12 + 12) % 12;
+      while (f < b.f - 4) f += 12;
+      if (f > b.f + 5 && f - 12 >= 0) f -= 12;
+      if (f > 15) ok = false; else notes.push({ string: s, fret: f, p: want % 12 });
+    }
+    if (!ok) continue;
+    // low to high in pitch, so the voicing reads as written (no note below the bass)
+    const fr = notes.map((n) => n.fret).filter((x) => x > 0).concat(b.f > 0 ? [b.f] : []);
+    const span = fr.length ? Math.max(...fr) - Math.min(...fr) : 0;
+    if (span > 3) continue;
+    const cost = span + Math.abs(notes.reduce((t, n) => t + n.fret, 0) / k - b.f) * 0.7 + b.f * 0.35 + (b.s === 5 ? 0.5 : 0) + (run[0] !== b.s - 1 ? 0.6 : 0);
+    if (!best || cost < best.cost) best = { cost, notes: [{ string: b.s, fret: b.f, iv: '1' }, ...notes.map((n) => ({ string: n.string, fret: n.fret, iv: ivName(id, n.p), c: col.includes(n.p) && n.p !== 0 }))] };
+  }
+  return best ? best.notes : null;
 }
+export const pedalGrip = (id, keyPc, triPcs, col) => voiceOver(id, keyPc, triPcs, col);
 
 // a quartal grip on adjacent strings from the low E or A, lowest position that fits within four frets
 export function quartalGrip(id, keyPc, r, shape, col) {

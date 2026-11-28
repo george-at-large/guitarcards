@@ -397,15 +397,17 @@ export function startDrone(midi, fifth = true) {
   const lfo = c.createOscillator(); lfo.frequency.value = 0.09; const lfoG = c.createGain(); lfoG.gain.value = 350;
   lfo.connect(lfoG).connect(lp.frequency);
   out.connect(lp).connect(master);
-  const voices = [[midi, 'triangle', 0.5], [midi, 'sine', 0.35], [midi + 12, 'sine', 0.22], [midi + 24, 'sine', 0.06]].concat(fifth ? [[midi + 7, 'sine', 0.2], [midi + 19, 'sine', 0.06]] : []);
-  const oscs = [lfo];
-  voices.forEach(([m, type, amp], i) => {
+  // the 5th's voices are always there, silent when it's off, so setDroneFifth can bring it in and out smoothly
+  const voices = [[midi, 'triangle', 0.5], [midi, 'sine', 0.35], [midi + 12, 'sine', 0.22], [midi + 24, 'sine', 0.06], [midi + 7, 'sine', 0.2, 1], [midi + 19, 'sine', 0.06, 1]];
+  const oscs = [lfo], fifths = [];
+  voices.forEach(([m, type, amp, isFifth], i) => {
     const o = c.createOscillator(); o.type = type; o.frequency.value = hz(m); o.detune.value = (i % 2 ? 3 : -3);
-    const g = c.createGain(); g.gain.value = amp;
+    const g = c.createGain(); g.gain.value = isFifth && !fifth ? 0 : amp;
+    if (isFifth) fifths.push([g, amp]);
     o.connect(g).connect(out); o.start(); oscs.push(o);
   });
   lfo.start();
-  drone = { out, oscs, midi, fifth };
+  drone = { out, oscs, midi, fifth, fifths };
 }
 export function stopDrone() {
   if (!drone) return;
@@ -417,6 +419,12 @@ export function stopDrone() {
   d.oscs.forEach((o) => o.stop(c.currentTime + 0.45));
 }
 export const droneOn = () => !!drone;
+export function setDroneFifth(on) {
+  if (!drone || drone.fifth === on) return;
+  const c = audioCtx();
+  drone.fifth = on;
+  for (const [g, amp] of drone.fifths) { g.gain.cancelScheduledValues(c.currentTime); g.gain.setValueAtTime(g.gain.value, c.currentTime); g.gain.linearRampToValueAtTime(on ? amp : 0, c.currentTime + 0.8); }
+}
 
 // ---------- tanpura ----------
 // A synthesised tanpura: four strings plucked in turn, over and over (Pa or Ma, Sa, Sa, low Sa), each a bright

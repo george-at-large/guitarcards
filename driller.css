@@ -303,3 +303,6 @@ button:disabled { opacity: .35; }
 .ccount .crp.reply { background: rgba(126, 224, 138, 0.2); color: var(--green); }
 /* the panel is a fixed-height column: these must not shrink into each other */
 .ccount, .chgd, .ctips, .things, .crbox, .strike, .mcl, .speed { flex: none; }
+.things li { padding: 0; background: none; }
+.things li button { font-size: 13px; padding: 5px 9px; border-radius: 8px; background: var(--surface2); color: var(--soft); border: 1px solid var(--line); }
+.things li button.best { color: var(--amber); }

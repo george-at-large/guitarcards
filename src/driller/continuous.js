@@ -10,16 +10,21 @@ export const SETS = [
   ['r3', 'Random: ★★★ and up'],
   ['r4', 'Random: ★★★★ and up'],
   ['modes', 'Random: the 7 major modes'],
-  ['lad', 'Ladder: the 7 modes'],
-  ['xlad', 'Extended ladder'],
+  ['lad', 'Ladder, straight through'],
+  ['ladr', 'Ladder, random steps'],
+  ['xlad', 'Extended ladder, straight through'],
+  ['xladr', 'Extended ladder, random steps'],
 ];
 export const SET_NAME = Object.fromEntries(SETS);
 // bars between switches, slow to fast
-export const SPEEDS = [32, 16, 8, 4, 2, 1];
+export const SPEEDS = [16, 12, 8, 6, 4, 2, 1];
 
 // brightest to darkest: each rung lowers one note a half step
 export const LADDER = ['lydian', 'ionian', 'mixolydian', 'dorian', 'aeolian', 'phrygian', 'locrian'];
 // the 7-note modes of the four parent scales the app has (major, melodic minor, harmonic minor, harmonic major)
+// the extended ladder as one route, bright to dark, every step one note, every mode once (it climbs back up in
+// places: Mixolydian → Ionian, harmonic minor → harmonic major, Phrygian → Dorian ♭2 → Dorian)
+export const XROUTE = ['lyd-aug', 'lydian', 'lyd-dom', 'mixolydian', 'ionian', 'mel-min', 'harm-min', 'harm-maj', 'mixo-b6', 'phryg-dom', 'phrygian', 'dorian-b2', 'dorian', 'aeolian', 'locrian-n2', 'locrian', 'altered'];
 const XL = ['lyd-aug', 'lydian', 'lyd-dom', 'ionian', 'mixolydian', 'mel-min', 'harm-maj', 'dorian', 'mixo-b6', 'harm-min', 'aeolian', 'dorian-b2', 'phryg-dom', 'phrygian', 'locrian-n2', 'locrian', 'altered'];
 
 const pcs = (id) => [...new Set(ivsOf(id).map(semi))].sort((a, b) => a - b);
@@ -31,10 +36,12 @@ export function poolOf(set) {
   if (set === 'r3') return ORDER.filter((id) => (RATING[id]?.[0] || 0) >= 3);
   if (set === 'r4') return ORDER.filter((id) => (RATING[id]?.[0] || 0) >= 4);
   if (set === 'modes') return [...LADDER];
-  if (set === 'lad') return [...LADDER];
-  return [...XL].sort((a, b) => bright(b) - bright(a));
+  if (set === 'lad' || set === 'ladr') return [...LADDER];
+  if (set === 'xlad' || set === 'xladr') return [...XROUTE];
+  return [...ORDER];
 }
-export const isLadder = (set) => set === 'lad' || set === 'xlad';
+export const isLadder = (set) => ['lad', 'ladr', 'xlad', 'xladr'].includes(set);
+export const isStraight = (set) => set === 'lad' || set === 'xlad';
 
 // how scale b differs from scale a, by pitch: [{ from, to }] (from/to are interval names, or null for an added or
 // dropped note). Same-size scales pair the notes that moved; otherwise a note is added or dropped.
@@ -97,22 +104,20 @@ export function stepFrom(st, set) {
     if (!st.bag.length) { st.bag = pool.filter((x) => x !== st.cur); for (let i = st.bag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [st.bag[i], st.bag[j]] = [st.bag[j], st.bag[i]]; } }
     return st.bag.shift() || pool[0];
   }
-  const cur = pool.includes(st.cur) ? st.cur : pool[Math.floor(Math.random() * pool.length)];
-  // neighbours on this ladder: one note apart
-  const nb = set === 'lad'
-    ? [pool[pool.indexOf(cur) - 1], pool[pool.indexOf(cur) + 1]].filter(Boolean)
+  const cur = pool.includes(st.cur) ? st.cur : pool[0];
+  const i = pool.indexOf(cur);
+  // straight through: down the route to the end, then back up, and so on
+  if (isStraight(set)) {
+    let dir = st.dir || 1;
+    if (!pool[i + dir]) dir = -dir;
+    st.dir = dir;
+    return pool[i + dir];
+  }
+  // random steps: one rung up or down at random (the extended ladder: any mode one note away on it)
+  const nb = set === 'ladr'
+    ? [pool[i - 1], pool[i + 1]].filter(Boolean)
     : pool.filter((o) => o !== cur && diff(cur, o).length === 1 && diff(cur, o)[0].from && diff(cur, o)[0].to);
-  // a run keeps going the same way (darker or brighter), turning round now and then, and always at the end
-  let dir = st.dir || (Math.random() < 0.5 ? -1 : 1);
-  if (Math.random() < 0.15) dir = -dir;
-  if (!nb.some((o) => Math.sign(bright(o) - bright(cur)) === dir)) dir = -dir;
-  st.dir = dir;
-  // the extended ladder branches: favour the way the run is going, then rungs not visited lately, so the side
-  // rungs come up too (a dead end like Altered sends it back the way it came)
-  const seen = st.seen || [];
-  const since = (o) => { const i = seen.lastIndexOf(o); return i < 0 ? 12 : Math.min(12, seen.length - i); };
-  const score = (o) => since(o) + (Math.sign(bright(o) - bright(cur)) === dir ? 6 : 0) + Math.random();
-  return nb.reduce((a, b) => (score(b) > score(a) ? b : a));
+  return nb[Math.floor(Math.random() * nb.length)];
 }
 // move along: the next one becomes current and a new next is chosen
 export function advance(st, set) {
@@ -126,7 +131,8 @@ export function advance(st, set) {
 export function restart(st, set) {
   const pool = poolOf(set);
   st.bag = []; st.dir = 0; st.prev = null; st.seen = [];
-  if (!pool.includes(st.cur)) st.cur = pool[Math.floor(Math.random() * pool.length)];
+  if (isStraight(set)) { st.cur = pool[0]; st.dir = 1; }
+  else if (!pool.includes(st.cur)) st.cur = pool[Math.floor(Math.random() * pool.length)];
   st.seen = [st.cur];
   st.next = stepFrom(st, set);
 }

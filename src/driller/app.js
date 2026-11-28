@@ -24,13 +24,14 @@ import * as CR from './callresp.js';
 const KEY = 'driller.v1';
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { saved = {}; }
-const S = Object.assign({ tanpura: false, mode: 'drill', key: 7, scale: 'dorian', area: 'caged', pos: {}, prac: 'updown', labels: 'iv', zoom: false, bpm: 80, sub: 2, guide: true, click: true, drone: false }, saved);
+const S = Object.assign({ fifth: true, tanpura: false, mode: 'drill', key: 7, scale: 'dorian', area: 'caged', pos: {}, prac: 'updown', labels: 'iv', zoom: false, bpm: 80, sub: 2, guide: true, click: true, drone: false }, saved);
 S.game = Object.assign({ groups: [0, 1, 2, 3, 4, 5], areas: ['caged', 'pair', 'nps3'], keys: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], cats: ['runs', 'seq', 'arp', 'voc'], every: 0, twist: true, locks: {}, done: 0 }, saved.game || {});
 S.num = Object.assign({ len: 6, top: 9, style: 'melodic', line: null, hint: true, pool: 'all' }, saved.num || {});
 S.pos = Object.assign({ caged: 0, pair: 0, nps3: 0, neck: 0 }, S.pos);
 S.ch = Object.assign({ q: 'maj7', w: 'arp', area: 'caged', pos: { caged: 0, pair: 0, neck: 0 }, step: 0 }, saved.ch || {});
 S.cont = Object.assign({ cr: 'off', lvl: 1, set: 'r3', speed: 2, area: 'neck', pos: { caged: 0, pair: 0, neck: 0 }, cur: null, prev: null, next: null }, saved.cont || {});
 if (!CT.SET_NAME[S.cont.set]) S.cont.set = 'r3';
+S.cont.speed = Math.max(0, Math.min(CT.SPEEDS.length - 1, S.cont.speed));
 if (!['caged', 'pair', 'neck'].includes(S.cont.area)) S.cont.area = 'neck';
 if (!S.cont.cur || !CT.poolOf(S.cont.set).includes(S.cont.cur)) CT.restart(S.cont, S.cont.set);
 if (!CHORD_NAME[S.ch.q]) S.ch.q = 'maj7';
@@ -267,20 +268,19 @@ function syncDrone() {
   const want = S.drone ? 40 + ((S.key - 4 + 12) % 12) : null;
   const pcs = curIvs().map(semi);
   if (want != null && S.tanpura) {
-    // the tanpura's first string: Pa (the 5th) if the scale has one, else Ma (the 4th), else another Sa
-    const first = pcs.includes(7) ? 7 : pcs.includes(5) ? 5 : 0;
+    // the tanpura's first string: with the 5th on, Pa (the 5th) if the scale has one, else Ma (the 4th); else Sa
+    const first = !S.fifth ? 0 : pcs.includes(7) ? 7 : pcs.includes(5) ? 5 : 0;
     if (droneAt === want + 't') { A.setTanpuraFirst(first); return; }
     if (droneAt != null) { A.stopDrone(); A.stopTanpura(); }
     droneAt = want + 't';
     A.unlockAudio(); A.startTanpura(want, first);
     return;
   }
-  // modal mode: the root alone, so the drone holds steady while the modes change round it
-  const fifth = !isCont() && pcs.includes(7);
-  const k = want == null ? null : want + (fifth ? 'f' : '');
-  if (k === droneAt) return;
+  // the pad: the root, with its 5th if that's on and the scale has one (it fades in and out as the modes change)
+  const fifth = S.fifth && pcs.includes(7);
+  if (want != null && droneAt === want) { A.setDroneFifth(fifth); return; }
   if (droneAt != null) { A.stopDrone(); A.stopTanpura(); }
-  droneAt = k;
+  droneAt = want;
   if (want != null) { A.unlockAudio(); A.startDrone(want, fifth); }
 }
 
@@ -335,7 +335,8 @@ function contCount() {
   const el = document.getElementById('cCount');
   if (el) el.innerHTML = countHTML(run ? run.cbar ?? null : null, contBars());
 }
-const countHTML = (b, n) => `<span class="bars">${n <= 16 ? Array.from({ length: n }, (_, i) => `<i class="${b != null && i <= b ? 'on' : ''}"></i>`).join('') : ''}</span><span>${b == null ? `Switches every ${n} bar${n > 1 ? 's' : ''}` : `Bar ${b + 1} of ${n}`}</span>${crPhase ? `<b class="crp ${crPhase}">${crPhase === 'listen' ? 'Listen' : 'Your turn'}</b>` : ''}${b != null && b >= n - 1 && S.cont.next ? `<b class="nx">Next: ${esc(nameOf(S.cont.next))}</b>` : ''}`;
+const mmss = (sec) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`;
+const countHTML = (b, n) => `<span class="bars">${Array.from({ length: n }, (_, i) => `<i class="${b != null && i <= b ? 'on' : ''}"></i>`).join('')}</span><span>${b == null ? `Switches every ${n} bar${n > 1 ? 's' : ''}` : `Bar ${b + 1} of ${n} · switch in ${mmss(((n - b) * 4 * 60) / S.bpm)}`}</span>${crPhase ? `<b class="crp ${crPhase}">${crPhase === 'listen' ? 'Listen' : 'Your turn'}</b>` : ''}${b != null && b >= n - 1 && S.cont.next ? `<b class="nx">Next: ${esc(nameOf(S.cont.next))}</b>` : ''}`;
 
 // ---------- numbers ----------
 function newLine() {
@@ -364,7 +365,7 @@ const nameSemis = (x) => { const n = T.transposeSemis(data.root, x); return T.no
 const STR = { 6: 'low E', 5: 'A', 4: 'D', 3: 'G', 2: 'B', 1: 'high E' };
 // a drill in words: what to do, an example in this key (degrees, then the notes), the notes it refers to, and why
 function drillText(p, why = true) {
-  const ex = example(p.id, S.scale), info = infoFor(p.id);
+  const ex = example(p.id, scId()), info = infoFor(p.id);
   const more = (g) => (ex.length > 1 || g.length >= 5 ? ' …' : '');
   const exHTML = ex ? `<p class="ex"><span>Example in ${esc(titleOf())}, from the root</span><b>${esc(ex.map((g) => g.map((n) => n.lab).join(' ')).join(' · '))}${more(ex[0])}</b><i>${esc(ex.map((g) => g.map((n) => (n.iv ? noteOf(n.iv) : nameSemis(n.semis))).join(' ')).join(' · '))}${more(ex[0])}</i></p>` : '';
   if (p.id === 'pents') return `<p class="desc">${esc(p.how)}</p>${pentsBlock()}${why && p.why ? `<p class="why"><b>Why:</b> ${esc(p.why)}</p>` : ''}`;
@@ -385,18 +386,18 @@ const PENT_RULE = {
   'mel-min': 'Over m(maj7) or m6: the minor pentatonic on the 2nd (D minor over Cm6), which gives 9 11 5 13: the melodic minor sound without the 7.',
 };
 function pentsBlock() {
-  const ivs = ivsOf(S.scale);
-  const ct = chordOf(S.scale), cts = ct.map(semi);
+  const ivs = ivsOf(scId());
+  const ct = chordOf(scId()), cts = ct.map(semi);
   const q = T.recogniseChord(ct.map(F.simpleIv));
-  const chordName = q ? T.pretty(T.chordSymbol(data.root, q)) : `${rootName()} ${nameOf(S.scale)}`;
+  const chordName = q ? T.pretty(T.chordSymbol(data.root, q)) : `${rootName()} ${nameOf(scId())}`;
   const major3 = cts.includes(4), minor3 = cts.includes(3);
-  const colour = (TIPS[S.scale]?.colour || []).map(semi);
+  const colour = (TIPS[scId()]?.colour || []).map(semi);
   // a note over the chord, named as an extension
   const ext = (d) => ({ 0: '1', 1: '♭9', 2: '9', 3: major3 ? '♯9' : '♭3', 4: major3 || !minor3 ? '3' : '♭11', 5: '11', 6: cts.includes(6) ? '♭5' : '♯11', 7: '5', 8: cts.includes(8) ? '♯5' : '♭13', 9: cts.includes(9) ? '6' : '13', 10: '♭7', 11: '7' }[d]);
   const MINOR = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'G#', 'A', 'Bb', 'B'];
   const pName = (m) => T.noteName(T.parseNote(MINOR[(S.key + m) % 12]), true);
   const pMajor = (m) => T.noteName(T.transpose(T.parseNote(MINOR[(S.key + m) % 12]), 'b3'), true);
-  const list = hiddenPents(S.scale).map((x) => {
+  const list = hiddenPents(scId()).map((x) => {
     const m = (x + 9) % 12, degs = [0, 3, 5, 7, 10].map((o) => (m + o) % 12);
     const third = cts.find((d) => d === 3 || d === 4 || d === 5 && !major3 && !minor3), sev = cts.find((d) => d >= 9);
     return { m, x, degs, has3: degs.includes(third), has7: degs.includes(sev), root: degs.includes(0), cols: degs.filter((d) => colour.includes(d)),
@@ -422,19 +423,19 @@ function pentsBlock() {
     bits.push(p.has3 && p.has7 ? 'Has the 3rd and 7th' : p.has3 ? 'Has the 3rd, not the 7th' : p.has7 ? 'Has the 7th, not the 3rd' : 'No 3rd or 7th');
     bits.push(p.root ? 'has the root' : 'no root');
     if (p.missing.length && (p.has3 || p.has7) && defining.some((d) => d === 6 || d === 8)) bits.push(`no ${and(p.missing.filter((d) => d === 6 || d === 8).map(ext))}, so it doesn’t spell out ${chordName}`);
-    if (p.dcols.length && p.alt < 2) bits.push(`brings in the ${and(p.dcols.map(ext))}, the ${nameOf(S.scale)} colour`);
+    if (p.dcols.length && p.alt < 2) bits.push(`brings in the ${and(p.dcols.map(ext))}, the ${nameOf(scId())} colour`);
     if (p.alt >= 2) bits.push(`carries the altered notes ${and(p.degs.filter((d) => [1, 3, 8, 6].includes(d)).map(ext))}`);
     if (p.eleven) bits.push('holds the 11, which rubs against the major 3rd, so pass through it rather than holding it');
     const use = p.alt >= 2 ? 'Use it for tension just before the chord resolves, and land on the next chord’s 3rd.'
       : p.score === 0 ? (firstInside ? (firstInside = false, `The inside choice: it states the chord${minor3 ? ' (and sounds bluesy)' : ''}. Start here.`) : 'Also inside: it states the chord.')
-      : p.score === 1 ? `The one that brings out the ${nameOf(S.scale)} sound${p.states ? ', and it spells out the whole chord' : ''}.`
+      : p.score === 1 ? `The one that brings out the ${nameOf(scId())} sound${p.states ? ', and it spells out the whole chord' : ''}.`
       : p.missing.some((d) => d === 6 || d === 8) ? 'Usable, but weaker than the ones that have it.'
       : p.has3 && p.has7 ? 'States the chord without leaning on the root: a more modern sound.'
       : 'An open, floating sound over the chord: good for a lift once the chord is established.';
     return `${bits.join('; ')}. ${use}`;
   };
   const item = (p) => `<li><b>${esc(pName(p.m))} minor pentatonic</b> <span class="muted">(= ${esc(pMajor(p.m))} major) · on the ${esc(T.prettyIv(ivs.find((iv) => semi(iv) === p.m) || ext(p.m)))}</span><br>Over ${esc(chordName)}: <b class="amb">${esc(p.degs.map(ext).join(' '))}</b>. ${esc(what(p))}</li>`;
-  const rule = PENT_RULE[S.scale] || `In ${nameOf(S.scale)}: minor pentatonic${list.length > 1 ? 's' : ''} on the ${list.map((p) => T.prettyIv(ivs.find((iv) => semi(iv) === p.m) || ext(p.m))).join(', ')}.`;
+  const rule = PENT_RULE[scId()] || `In ${nameOf(scId())}: minor pentatonic${list.length > 1 ? 's' : ''} on the ${list.map((p) => T.prettyIv(ivs.find((iv) => semi(iv) === p.m) || ext(p.m))).join(', ')}.`;
   // on a ii–V–I the key's major pentatonic fits all three chords
   return `
     <div class="pents">
@@ -443,7 +444,7 @@ function pentsBlock() {
       <ul>${list.map(item).join('')}</ul>
       <b class="ph">How players use them</b>
       <ol>
-        <li><b>Choose by sound, don’t just pick any.</b> Start a solo with the inside one to state the chord, move to the colour one for the ${esc(nameOf(S.scale))} sound or for lift, then come back. Inside, outside, home again: that’s tension and release inside a single chord.</li>
+        <li><b>Choose by sound, don’t just pick any.</b> Start a solo with the inside one to state the chord, move to the colour one for the ${esc(nameOf(scId()))} sound or for lift, then come back. Inside, outside, home again: that’s tension and release inside a single chord.</li>
         <li><b>End phrases on strong notes.</b> Finish on a chord tone or on the 9 or 13${major3 ? ', not on the 11' : ''}. The pentatonic gets you there; the last note is what the ear judges.</li>
         <li><b>Play them as intervals, not as blues boxes.</b> Groups of 4, 1‑2‑3‑5 cells and 4ths across the strings are what make pentatonics sound like jazz (the McCoy Tyner and Coltrane sound) rather than rock licks.</li>
         <li><b>One shape for a whole ii–V–I.</b> The major pentatonic of the key’s I fits all three chords: G major pentatonic over Am7–D7–Gmaj7. Good for learning to play through changes before you switch shapes per chord.</li>
@@ -452,11 +453,11 @@ function pentsBlock() {
     </div>`;
 }
 function infoFor(pid) {
-  const tones = () => chordOf(S.scale).map((iv) => `${T.prettyIv(iv)} (${noteOf(iv)})`).join(', ');
+  const tones = () => chordOf(scId()).map((iv) => `${T.prettyIv(iv)} (${noteOf(iv)})`).join(', ');
   if (['home', 'inv', 'into', 'enclose'].includes(pid)) return `Chord tones: ${tones()}.`;
   if (pid === 'bebopdown') return `Chord tones: ${tones()}.`;
-  if (pid === 'pents') return `Hidden inside: ${hiddenPents(S.scale).map((x) => `${nameSemis((x + 9) % 12)} minor pentatonic`).join(', ')}.`;
-  if (pid === 'dimtriads') { const pcs = new Set(ivsOf(S.scale).map(semi)); const r = []; for (let x = 0; x < 12; x++) if (pcs.has(x) && pcs.has((x + 4) % 12) && pcs.has((x + 7) % 12)) r.push(nameSemis(x)); return `The triads: ${r.join(', ')} major.`; }
+  if (pid === 'pents') return `Hidden inside: ${hiddenPents(scId()).map((x) => `${nameSemis((x + 9) % 12)} minor pentatonic`).join(', ')}.`;
+  if (pid === 'dimtriads') { const pcs = new Set(ivsOf(scId()).map(semi)); const r = []; for (let x = 0; x < 12; x++) if (pcs.has(x) && pcs.has((x + 4) % 12) && pcs.has((x + 7) % 12)) r.push(nameSemis(x)); return `The triads: ${r.join(', ')} major.`; }
   if (pid === 'anywhere') { const P = area.path, n = P[Math.floor(seed * (P.length - 2)) + 1]; return `Start on: ${noteOf(n.iv)} (the ${T.prettyIv(n.iv)}) on the ${STR[n.string]} string, fret ${n.fret}.`; }
   return '';
 }
@@ -485,7 +486,7 @@ function transport(label = 'Start') {
     <div class="row tg">
       <button id="dGuide" class="${S.guide ? 'on' : ''}">Play notes</button>
       <button id="dClick" class="${S.click ? 'on' : ''}">Click</button>
-      <button id="dDrone" class="${S.drone ? 'on' : ''}">Drone ${esc(rootName())}</button><button id="dTan" class="${S.drone && S.tanpura ? 'on' : ''}">Tanpura</button>
+      <button id="dDrone" class="${S.drone ? 'on' : ''}">Drone ${esc(rootName())}</button><button id="dFifth" class="${S.fifth ? 'on' : ''}">+5th</button><button id="dTan" class="${S.drone && S.tanpura ? 'on' : ''}">Tanpura</button>
     </div>
     <div class="row tg">
       <button id="dLab">Show: ${LABEL[S.labels]}</button>
@@ -623,12 +624,17 @@ function contPanel() {
       ${colour.length ? `<p><b>Target</b> ${esc(colour.join(', '))}: the ${esc(nameOf(id))} sound. Land phrases on the chord tones ${esc(tones)}.</p>` : `<p><b>Target</b> the chord tones ${esc(tones)}.</p>`}
       ${nb.length ? `<p><b>One note away</b></p><ul class="nb1">${nb.map((x) => `<li>${esc(CT.changeText(x.ch, noteOf))} <span>→ ${esc(nameOf(x.id))}</span></li>`).join('')}</ul>` : ''}
     </div>
-    <div class="things"><b>Things to play</b><ul>${list.map((p) => `<li class="${isBest(id, p.id) ? 'best' : ''}">${isBest(id, p.id) ? '★ ' : ''}${esc(p.name)}</li>`).join('')}</ul></div>
+    <div class="things"><b>Things to play</b><ul>${list.map((p) => `<li><button data-what="${p.id}" class="${isBest(id, p.id) ? 'best' : ''}">${isBest(id, p.id) ? '★ ' : ''}${esc(p.name)}</button></li>`).join('')}</ul></div>
     <div class="menus">
       <label class="k"><span>Key</span><select id="dKey">${keyOpts()}</select></label>
       <label><span>Modes</span><select id="cSet">${CT.SETS.map(([v, l]) => opt(v, l, S.cont.set)).join('')}</select></label>
     </div>
-    <p class="small">${esc(CT.isLadder(S.cont.set) ? `Each switch moves one rung, so one note changes. Runs keep going brighter or darker, turning back now and then and at the ends${S.cont.set === 'xlad' ? '. The extended ladder adds the melodic minor, harmonic minor and harmonic major modes; it branches, so it sometimes doubles back' : ''}.` : `${CT.poolOf(S.cont.set).length} scales, in random order; each comes up once before any repeats.`)}</p>
+    <p class="small">${esc({
+      lad: 'Lydian down to Locrian one rung at a time (one note changes each switch), then back up, and so on.',
+      ladr: 'One rung up or down at random each switch: one note changes.',
+      xlad: 'Seventeen modes from the major, melodic minor, harmonic minor and harmonic major families, one note apart, bright to dark and back. The route climbs back up in places to reach them all.',
+      xladr: 'The same seventeen modes: each switch moves at random to a mode one note away.',
+    }[S.cont.set] || `${CT.poolOf(S.cont.set).length} scales, in random order; each comes up once before any repeats.`)}</p>
     <label class="speed"><span>Switch speed</span><div class="sl"><i>Slow</i><input type="range" id="cSpeed" min="0" max="${CT.SPEEDS.length - 1}" step="1" value="${S.cont.speed}"><i>Fast</i></div><b id="cSpeedL">${esc(speedLabel())}</b></label>
     <div class="crbox"><label><span>Call and response</span><select id="cCr">${[['off', 'Off'], ['eye', 'By eye: copy what lights up'], ['ear', 'By ear: copy what you hear']].map(([v, l]) => opt(v, l, S.cont.cr)).join('')}</select></label>
       ${S.cont.cr !== 'off' ? `<div class="chips">${[1, 2, 3].map((l) => `<button data-lvl="${l}" class="${S.cont.lvl === l ? 'on' : ''}">${CR.LEVEL_NAME[l]}</button>`).join('')}</div>
@@ -636,8 +642,8 @@ function contPanel() {
     ${where()}
     <div class="row"><button class="sq" id="dDown">−</button><span class="bpm" id="dBpm">${S.bpm} bpm</span><button class="sq" id="dUp">+</button></div>
     <div class="row tg">
-      <button id="dClick" class="${S.click ? 'on' : ''}">Click</button>
-      <button id="dDrone" class="${S.drone ? 'on' : ''}">Drone ${esc(rootName())}</button><button id="dTan" class="${S.drone && S.tanpura ? 'on' : ''}">Tanpura</button>
+      <button id="dClick" class="${S.click ? 'on' : ''}">Metronome</button>
+      <button id="dDrone" class="${S.drone ? 'on' : ''}">Drone ${esc(rootName())}</button><button id="dFifth" class="${S.fifth ? 'on' : ''}">+5th</button><button id="dTan" class="${S.drone && S.tanpura ? 'on' : ''}">Tanpura</button>
       <button id="dLab">Show: ${LABEL[S.labels]}</button>
       ${S.labels === 'none' || S.labels === 'dot' || S.labels === 'root' ? '<button id="dPeek">Peek</button>' : ''}
     </div>
@@ -653,10 +659,20 @@ function strikeBlock() {
   const q = MD.tonicQ(id), tonic = q ? T.pretty(T.chordSymbol(data.root, q)) : `${r0}`;
   const v = MD.vampTriad(src);
   const colNames = (t) => t.pcs.filter((p) => col.includes(p) && p !== 0).map((p) => `${nameSemis(p)}, the ${T.prettyIv(MD.ivName(src, p))}`);
-  const tris = MD.triadsIn(src).filter((t) => t.r !== 0 && (t.suf === '' || t.suf === 'm' || t.colour));
+  const tris = MD.triadsIn(src).filter((t) => t.r !== 0);
   const qu = MD.quartals(src);
   const qr = qu.roots.includes(0) ? 0 : qu.roots[0];
-  const qg = qr == null ? null : MD.quartalGrip(src, S.key, qr, qu.shape, col);
+  const qgs = qu.roots.slice(0, 6).map((r) => fig(MD.quartalGrip(src, S.key, r, qu.shape, col), `4ths from ${nameSemis(r)}`)).filter(Boolean);
+  // the tonic chord's 3rd and 7th (or 6th) with each colour note: shell voicings that say the mode
+  const ct = chordOf(src).map(semi).filter((x) => x !== 0 && x !== 7);
+  const colGrips = col.filter((c) => !ct.includes(c) && c !== 0).flatMap((c) => {
+    const ups = [...ct.slice(0, 2), c];
+    return [fig(MD.voiceOver(src, S.key, ups, col), `${tonic} + ${T.prettyIv(MD.ivName(src, c))}`), fig(MD.voiceOver(src, S.key, [...ct, c].slice(0, 4), col), `${tonic} + ${T.prettyIv(MD.ivName(src, c))}, fuller`)];
+  }).filter(Boolean).filter((x, i, a) => a.indexOf(x) === i);
+  // root + 5th (or the scale's ♭5/♯5) + octave or colour on top
+  const pcs5 = MD.pcsOf(src), five = pcs5.includes(7) ? 7 : pcs5.includes(6) ? 6 : pcs5.includes(8) ? 8 : null;
+  const tops = [...new Set([...col, ...MD.pcsOf(src).filter((x) => ![0, five].includes(x))])].filter((x) => x !== 0 && x !== five).slice(0, 5);
+  const powGrips = five == null ? [] : tops.map((x) => fig(MD.voiceOver(src, S.key, [five, 0, x], col), `1 ${T.prettyIv(MD.ivName(src, five))} + ${T.prettyIv(MD.ivName(src, x))}`)).filter(Boolean);
   const quName = { sowhat: 'The “So What” voicing (three 4ths with a 3rd on top)', four: 'Four notes stacked in 4ths', three: 'Three notes stacked in 4ths' }[qu.kind];
   const open = MD.OPEN_NAME[S.key];
   return `<section class="strike">
@@ -664,10 +680,14 @@ function strikeBlock() {
     <p>Keep ${esc(r0)} in the bass, or let the drone hold it. Hit a chord on a strong beat, play a phrase, hit another: the chords are punctuation that keep restating the mode, so your lines can wander further.</p>
     ${v ? `<h4>The vamp</h4><p><b>${esc(tonic)} ↔ ${esc(triName(v))}/${esc(r0)}</b>. The ${esc(triName(v))} triad holds ${esc(colNames(v).join(' and '))}: the ${esc(nameOf(src))} sound. Rock between the two.</p>
       <div class="mgrips">${fig(MD.tonicGrip(data.root, q, col), tonic)}${fig(MD.pedalGrip(src, S.key, v.pcs, col), `${triName(v)}/${r0}`)}</div>` : ''}
-    ${tris.length ? `<h4>Triads over the ${esc(r0)} pedal</h4><div class="tris">${tris.map((t) => `<span class="${t.colour ? 'c' : ''}">${esc(triName(t))}/${esc(r0)}</span>`).join('')}</div>
-      <p class="small">Each one over the ${esc(r0)} drone is a different tension without leaving the mode. Green ones hold the colour note.</p>` : ''}
-    ${qg ? `<h4>Quartal: stacked 4ths</h4><p>${esc(quName)} fits on ${esc(qu.roots.map((r) => nameSemis(r)).join(', '))}. Slide it between them, as in “So What” and McCoy Tyner’s comping. It doesn’t pull toward any key, so the mode stays put.</p>
-      <div class="mgrips">${fig(qg, `from ${nameSemis(qr)}`)}</div>` : ''}
+    ${colGrips.length ? `<h4>Its own chord, coloured</h4><p>The ${esc(nameOf(src))} chord with its colour note in the voicing: strike it and the mode is stated in one go.</p>
+      <div class="mgrips">${colGrips.join('')}</div>` : ''}
+    ${tris.length ? `<h4>Triads over the ${esc(r0)} pedal</h4><p>Every triad in the mode, with ${esc(r0)} underneath. Each one is a different tension without leaving the mode; green notes are colour notes.</p>
+      <div class="mgrips">${tris.map((t) => fig(MD.voiceOver(src, S.key, t.pcs, col), `${triName(t)}/${r0}`)).join('')}</div>` : ''}
+    ${powGrips.length ? `<h4>Root, 5th and a colour</h4><p>Open, ringing chords: the root and 5th (or the scale’s own 5th) with one note on top. Hold the shape and let the top note move.</p>
+      <div class="mgrips">${powGrips.join('')}</div>` : ''}
+    ${qgs.length ? `<h4>Quartal: stacked 4ths</h4><p>${esc(quName)} fits on ${esc(qu.roots.map((r) => nameSemis(r)).join(', '))}. Slide it between them, as in “So What” and McCoy Tyner’s comping. It doesn’t pull toward any key, so the mode stays put.</p>
+      <div class="mgrips">${qgs.join('')}</div>` : ''}
     ${open ? `<p>Your open ${esc(open)} string is the root: let it ring under fretted lines, a built-in tanpura.</p>` : ''}
   </section>`;
 }
@@ -734,6 +754,7 @@ function bind() {
   // continuous
   const mcl = $('cMcl');
   if (mcl) mcl.ontoggle = () => { S.cont.mclShut = !mcl.open; save(); };
+  $app.querySelectorAll('[data-what]').forEach((b) => (b.onclick = () => { const p = PR[b.dataset.what]; sheet(`${isBest(scId(), p.id) ? '★ ' : ''}${p.name}`, `<div class="howto">${drillText(p)}</div>`); }));
   on('cCr', 'onchange', (e) => { S.cont.cr = e.target.value; crShow = null; crPhase = null; lit = null; if (run) run.cr = null; save(); render(); });
   $app.querySelectorAll('[data-lvl]').forEach((b) => (b.onclick = () => { S.cont.lvl = Number(b.dataset.lvl); if (run) run.cr = null; save(); render(); }));
   on('cSet', 'onchange', (e) => { S.cont.set = e.target.value; CT.restart(S.cont, S.cont.set); if (run) run.cbar = 0; redo(); });
@@ -762,7 +783,7 @@ function bind() {
   on('dPrac', 'onchange', (e) => { S.prac = e.target.value; seed = Math.random(); redo(); });
   // transport
   on('dGo', 'onclick', () => { if (run) stopRun(); else { changed(); startRun(); } render(); });
-  const bpm = (d) => { S.bpm = Math.max(30, Math.min(260, S.bpm + d)); save(); $('dBpm').textContent = `${S.bpm} bpm`; };
+  const bpm = (d) => { S.bpm = Math.max(30, Math.min(260, S.bpm + d)); save(); $('dBpm').textContent = `${S.bpm} bpm`; if ($('cSpeedL')) { $('cSpeedL').textContent = speedLabel(); contCount(); } };
   on('dDown', 'onclick', () => bpm(-5));
   on('dUp', 'onclick', () => bpm(5));
   on('dSub', 'onclick', (e) => { S.sub = { 1: 2, 2: 3, 3: 4, 4: 1 }[S.sub]; save(); changed(); e.currentTarget.textContent = SUBS[S.sub]; if (run) startRun(); }); // a new subdivision starts again from a count-in, so the bar lines stay true
@@ -770,6 +791,7 @@ function bind() {
   on('dClick', 'onclick', () => { S.click = !S.click; save(); render(); });
   on('dDrone', 'onclick', () => { S.drone = !S.drone; save(); syncDrone(); render(); });
   // the tanpura is the drone's other sound: tapping it turns the drone on as a tanpura, or back to the plain drone
+  on('dFifth', 'onclick', () => { S.fifth = !S.fifth; save(); syncDrone(); render(); });
   on('dTan', 'onclick', () => { if (!S.drone) { S.drone = true; S.tanpura = true; } else S.tanpura = !S.tanpura; save(); syncDrone(); render(); });
   on('dLab', 'onclick', () => { const i = LABELS.findIndex(([k]) => k === S.labels); S.labels = LABELS[(i + 1) % LABELS.length][0]; save(); render(); });
   const pk = $('dPeek');
@@ -862,7 +884,7 @@ function openHelp() {
     ${row('Chords', 'One chord in one key, practised in the usual order of priority: the arpeggio through the shape, the arpeggio from every chord tone (3rd and 7th starts first), then shell voicings, drop 2 and drop 3 (for a triad: triad inversions on each string set, then the CAGED forms). Extras come after. Voicing workouts show one grip at a time: step through them with ◀ ▶, or press Start for one grip per bar.')}
     ${row('Game', 'Deals a random scale, key, area and drill. Hold keeps one of them the same on the next deal. New deal can come every few bars while the metronome runs. Game settings choose what gets dealt.')}
     ${row('Numbers', 'A line of scale degrees to play in order, e.g. 1 3 5 9 7 4. 8 and above are an octave up (9 is the 2nd an octave higher). The line stays put while ◀ ▶ change the scale, so the same shape of melody comes out in each scale. A crossed-out number isn’t in that scale: skip it. Show the line numbers its notes on the neck in order.')}
-    ${row('Modal Mode', 'Pick a key and the mode changes by itself every few bars over a root drone, on the bar line. Modes: random from a set (every scale, three stars and up, four stars and up, the seven major modes), or the ladder: the seven modes from brightest (Lydian) to darkest (Locrian), one rung per switch so only one note changes. The extended ladder adds the melodic minor, harmonic minor and harmonic major modes. The note that just changed has a white outline on the neck; a hollow ring shows where it was. In the last bar before a switch, Next shows what is coming. Next ▶ switches straight away. Call and response plays a short riff in the mode, on the click, then leaves the same number of bars for you to play it back: by eye (the notes light up, then stay numbered while it’s your turn) or by ear (nothing lights). Easy is one bar of a few notes; Medium two bars; Hard two bars with 16th runs and odd groupings. Switches wait until a call and its reply are done. Below: chords to strike in the mode (a vamp, triads over the root, quartal voicings, with grips) and a guide to playing it like John McLaughlin.')}
+    ${row('Modal Mode', 'Pick a key and the mode changes by itself every few bars over a root drone, on the bar line. Modes: random from a set (every scale, three stars and up, four stars and up, the seven major modes), or the ladder: the seven modes from brightest (Lydian) to darkest (Locrian), one rung per switch so only one note changes. Straight through walks it down and back up; random steps go up or down a rung at random. The extended ladder adds the melodic minor, harmonic minor and harmonic major modes (seventeen in all). +5th adds the 5th to the drone (and tunes the tanpura’s first string to it). The note that just changed has a white outline on the neck; a hollow ring shows where it was. In the last bar before a switch, Next shows what is coming. Next ▶ switches straight away. Call and response plays a short riff in the mode, on the click, then leaves the same number of bars for you to play it back: by eye (the notes light up, then stay numbered while it’s your turn) or by ear (nothing lights). Easy is one bar of a few notes; Medium two bars; Hard two bars with 16th runs and odd groupings. Switches wait until a call and its reply are done. Below: chords to strike in the mode (a vamp, triads over the root, quartal voicings, with grips) and a guide to playing it like John McLaughlin.')}
     ${row('Tips', 'For this scale: what to play it over, its colour notes, how to find it, how to practise it, and its best drills.')}
   `);
 }
