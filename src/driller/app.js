@@ -24,7 +24,7 @@ import * as CR from './callresp.js';
 const KEY = 'driller.v1';
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { saved = {}; }
-const S = Object.assign({ fifth: true, tanpura: false, mode: 'drill', key: 7, scale: 'dorian', area: 'caged', pos: {}, prac: 'updown', labels: 'iv', zoom: false, bpm: 80, sub: 2, guide: true, click: true, drone: false }, saved);
+const S = Object.assign({ tanSpeed: 2, fifth: true, tanpura: false, mode: 'drill', key: 7, scale: 'dorian', area: 'caged', pos: {}, prac: 'updown', labels: 'iv', zoom: false, bpm: 80, sub: 2, guide: true, click: true, drone: false }, saved);
 S.game = Object.assign({ groups: [0, 1, 2, 3, 4, 5], areas: ['caged', 'pair', 'nps3'], keys: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], cats: ['runs', 'seq', 'arp', 'voc'], every: 0, twist: true, locks: {}, done: 0 }, saved.game || {});
 S.num = Object.assign({ len: 6, top: 9, style: 'melodic', line: null, hint: true, pool: 'all' }, saved.num || {});
 S.pos = Object.assign({ caged: 0, pair: 0, nps3: 0, neck: 0 }, S.pos);
@@ -39,6 +39,10 @@ if (!BY[S.scale] || !ORDER.includes(S.scale)) S.scale = 'dorian';
 if (!AREA_NAME[S.area]) S.area = 'caged';
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* private mode */ } };
 
+// tanpura speed: seconds per round of the four strings, slow to fast
+const TAN_CYCLE = [7, 5.5, 4.5, 3.6, 2.8, 2.2];
+const tanCycle = () => TAN_CYCLE[Math.max(0, Math.min(TAN_CYCLE.length - 1, S.tanSpeed))];
+const tanRow = () => (S.drone && S.tanpura ? `<label class="speed tanspeed"><span>Tanpura speed</span><div class="sl"><i>Slow</i><input type="range" id="dTanSp" min="0" max="${TAN_CYCLE.length - 1}" step="1" value="${S.tanSpeed}"><i>Fast</i></div><b id="dTanL">One round every ${tanCycle()} s</b></label>` : '');
 const SUBS = { 1: 'Beats', 2: '8ths', 3: 'Triplets', 4: '16ths' };
 const LABELS = [['iv', 'Intervals'], ['note', 'Notes'], ['dot', 'Dots'], ['root', 'Roots only'], ['none', 'Hidden']];
 const LABEL = Object.fromEntries(LABELS);
@@ -273,7 +277,7 @@ function syncDrone() {
     if (droneAt === want + 't') { A.setTanpuraFirst(first); return; }
     if (droneAt != null) { A.stopDrone(); A.stopTanpura(); }
     droneAt = want + 't';
-    A.unlockAudio(); A.startTanpura(want, first);
+    A.unlockAudio(); A.startTanpura(want, first, tanCycle());
     return;
   }
   // the pad: the root, with its 5th if that's on and the scale has one (it fades in and out as the modes change)
@@ -493,6 +497,7 @@ function transport(label = 'Start') {
       <button id="dClick" class="${S.click ? 'on' : ''}">Click</button>
       <button id="dDrone" class="${S.drone ? 'on' : ''}">Drone ${esc(rootName())}</button><button id="dFifth" class="${S.fifth ? 'on' : ''}">+5th</button><button id="dTan" class="${S.drone && S.tanpura ? 'on' : ''}">Tanpura</button>
     </div>
+    ${tanRow()}
     <div class="row tg">
       <button id="dLab">Show: ${LABEL[S.labels]}</button>
       ${S.labels === 'none' || S.labels === 'dot' || S.labels === 'root' ? '<button id="dPeek">Peek</button>' : ''}
@@ -654,6 +659,7 @@ function contPanel() {
       <button id="dLab">Show: ${LABEL[S.labels]}</button>
       ${S.labels === 'none' || S.labels === 'dot' || S.labels === 'root' ? '<button id="dPeek">Peek</button>' : ''}
     </div>
+    ${tanRow()}
     ${strikeBlock()}
     ${mclBlock()}`;
 }
@@ -827,6 +833,7 @@ function bind() {
   on('dDrone', 'onclick', () => { S.drone = !S.drone; save(); syncDrone(); render(); });
   // the tanpura is the drone's other sound: tapping it turns the drone on as a tanpura, or back to the plain drone
   on('dFifth', 'onclick', () => { S.fifth = !S.fifth; save(); syncDrone(); render(); });
+  on('dTanSp', 'oninput', (e) => { S.tanSpeed = Number(e.target.value); save(); A.setTanpuraCycle(tanCycle()); $('dTanL').textContent = `One round every ${tanCycle()} s`; });
   on('dTan', 'onclick', () => { if (!S.drone) { S.drone = true; S.tanpura = true; } else S.tanpura = !S.tanpura; save(); syncDrone(); render(); });
   on('dLab', 'onclick', () => { const i = LABELS.findIndex(([k]) => k === S.labels); S.labels = LABELS[(i + 1) % LABELS.length][0]; save(); render(); });
   const pk = $('dPeek');

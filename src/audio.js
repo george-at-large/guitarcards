@@ -470,27 +470,30 @@ function tanpuraPluck(midi, t, out) {
     src.connect(bp).connect(g).connect(env);
   });
 }
-export function startTanpura(midi, first = 7) {
+export function startTanpura(midi, first = 7, cycle = 4) {
   stopTanpura();
   const c = audioCtx();
   const out = c.createGain(); out.gain.value = 0.11;
   out.connect(master);
   if (hallIn) { const send = c.createGain(); send.gain.value = 0.35; out.connect(send).connect(hallIn); }
-  const tp = { out, midi, first, next: c.currentTime + 0.1, i: 0, timer: null };
-  // one round: the first string, Sa, Sa, then the low Sa, and a breath before it starts again
-  const OFF = [0, 0.95, 1.75, 2.55], CYCLE = 4;
+  const tp = { out, midi, first, cycle, next: c.currentTime + 0.1, i: 0, timer: null };
+  // one round: the first string, Sa, Sa, then the low Sa, and a breath before it starts again (as fractions of the
+  // round, so the speed can change while it plays)
+  const OFF = [0, 0.2375, 0.4375, 0.6375];
   const tick = () => {
     while (tp.next < c.currentTime + 0.3) {
       const k = tp.i % 4, m = [tp.midi + tp.first, tp.midi + 12, tp.midi + 12, tp.midi][k];
       tanpuraPluck(m, tp.next + (Math.random() - 0.5) * 0.02, out);
       tp.i++;
-      tp.next += k === 3 ? CYCLE - OFF[3] : OFF[k + 1] - OFF[k];
+      tp.next += (k === 3 ? 1 - OFF[3] : OFF[k + 1] - OFF[k]) * tp.cycle;
     }
   };
   tp.timer = setInterval(tick, 60); tick();
   tanpura = tp;
 }
 export function setTanpuraFirst(first) { if (tanpura) tanpura.first = first; }
+// seconds for one round of the four strings
+export function setTanpuraCycle(sec) { if (tanpura) tanpura.cycle = sec; }
 export function stopTanpura() {
   if (!tanpura) return;
   const c = audioCtx(), tp = tanpura; tanpura = null;
