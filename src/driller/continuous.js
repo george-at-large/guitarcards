@@ -17,7 +17,7 @@ export const SETS = [
 ];
 export const SET_NAME = Object.fromEntries(SETS);
 // bars between switches, slow to fast
-export const SPEEDS = [16, 12, 8, 6, 4, 2, 1];
+export const SPEEDS = [64, 48, 32, 24, 16, 12, 8, 6, 4, 2, 1];
 
 // brightest to darkest: each rung lowers one note a half step
 export const LADDER = ['lydian', 'ionian', 'mixolydian', 'dorian', 'aeolian', 'phrygian', 'locrian'];

@@ -306,3 +306,10 @@ button:disabled { opacity: .35; }
 .things li { padding: 0; background: none; }
 .things li button { font-size: 13px; padding: 5px 9px; border-radius: 8px; background: var(--surface2); color: var(--soft); border: 1px solid var(--line); }
 .things li button.best { color: var(--amber); }
+.mcl .cells { margin: 2px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 3px; }
+.mcl .cells li { padding: 4px 8px; border-radius: 8px; background: var(--surface2); font-size: 13px; }
+.mcl .cells li.c { border-left: 3px solid var(--green); }
+.mcl .cells span { color: var(--text); margin: 0 4px; }
+.mcl .cells i { font-style: normal; color: var(--muted); }
+.ccount .prog { flex: 0 0 90px; height: 8px; border-radius: 4px; background: var(--surface2); border: 1px solid var(--line); overflow: hidden; }
+.ccount .prog i { display: block; height: 100%; background: var(--amber); }

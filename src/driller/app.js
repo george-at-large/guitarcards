@@ -29,7 +29,7 @@ S.game = Object.assign({ groups: [0, 1, 2, 3, 4, 5], areas: ['caged', 'pair', 'n
 S.num = Object.assign({ len: 6, top: 9, style: 'melodic', line: null, hint: true, pool: 'all' }, saved.num || {});
 S.pos = Object.assign({ caged: 0, pair: 0, nps3: 0, neck: 0 }, S.pos);
 S.ch = Object.assign({ q: 'maj7', w: 'arp', area: 'caged', pos: { caged: 0, pair: 0, neck: 0 }, step: 0 }, saved.ch || {});
-S.cont = Object.assign({ cr: 'off', lvl: 1, gap: 1, set: 'r3', speed: 2, area: 'neck', pos: { caged: 0, pair: 0, neck: 0 }, cur: null, prev: null, next: null }, saved.cont || {});
+S.cont = Object.assign({ auto: true, cr: 'off', lvl: 1, gap: 1, set: 'r3', speed: 2, area: 'neck', pos: { caged: 0, pair: 0, neck: 0 }, cur: null, prev: null, next: null }, saved.cont || {});
 if (!CT.SET_NAME[S.cont.set]) S.cont.set = 'r3';
 S.cont.speed = Math.max(0, Math.min(CT.SPEEDS.length - 1, S.cont.speed));
 if (!['caged', 'pair', 'neck'].includes(S.cont.area)) S.cont.area = 'neck';
@@ -228,7 +228,7 @@ function startRun() {
         if (S.mode === 'cont' && down) {
           let switched = false;
           if (m.slot === 0 || m.cbar == null) { m.cbar = 0; m.cr = 0; }
-          else if (++m.cbar >= contBars()) { m.cbar = 0; m.cr = 0; contSwitch(); switched = true; }
+          else if (++m.cbar >= contBars() && S.cont.auto) { m.cbar = 0; m.cr = 0; contSwitch(); switched = true; }
           else m.cr = (m.cr ?? -1) + 1;
           if (S.cont.cr !== 'off' && m.cr % crCycle() === 0) scheduleCall(m, t, at);
           m.timers.push(setTimeout(() => { if (run === m) { if (switched) render(); else contCount(); } }, at));
@@ -340,7 +340,8 @@ function contCount() {
   if (el) el.innerHTML = countHTML(run ? run.cbar ?? null : null, contBars());
 }
 const mmss = (sec) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`;
-const countHTML = (b, n) => `<span class="bars">${Array.from({ length: n }, (_, i) => `<i class="${b != null && i <= b ? 'on' : ''}"></i>`).join('')}</span><span>${b == null ? `Switches every ${n} bar${n > 1 ? 's' : ''}` : `Bar ${b + 1} of ${n} · switch in ${mmss(((n - b) * 4 * 60) / S.bpm)}`}</span>${crPhase ? `<b class="crp ${crPhase}">${crPhase === 'listen' ? 'Listen' : 'Your turn'}</b>` : ''}${b != null && b >= n - 1 && S.cont.next ? `<b class="nx">Next: ${esc(nameOf(S.cont.next))}</b>` : ''}`;
+const countHTML = (b, n) => !S.cont.auto ? `<span>Switching off: ${esc(nameOf(S.cont.cur))} stays until you tap Next ▶</span>${crPhase ? `<b class="crp ${crPhase}">${crPhase === 'listen' ? 'Listen' : 'Your turn'}</b>` : ''}`
+  : `${n <= 16 ? `<span class="bars">${Array.from({ length: n }, (_, i) => `<i class="${b != null && i <= b ? 'on' : ''}"></i>`).join('')}</span>` : `<span class="prog"><i style="width:${b == null ? 0 : ((b + 1) / n) * 100}%"></i></span>`}<span>${b == null ? `Switches every ${n} bar${n > 1 ? 's' : ''}` : `Bar ${b + 1} of ${n} · switch in ${mmss(((n - b) * 4 * 60) / S.bpm)}`}</span>${crPhase ? `<b class="crp ${crPhase}">${crPhase === 'listen' ? 'Listen' : 'Your turn'}</b>` : ''}${b != null && b >= n - 1 && S.cont.next ? `<b class="nx">Next: ${esc(nameOf(S.cont.next))}</b>` : ''}`;
 
 // ---------- numbers ----------
 function newLine() {
@@ -621,6 +622,7 @@ function contPanel() {
     <div class="cap"><b>${esc(titleOf())}</b><span class="capb"><button id="dFit" class="tipsb fitb">Play it over</button><button id="dTips" class="tipsb">Tips</button></span></div>
     ${RATING[id] ? `<div class="rate"><span>${stars(id)}</span> ${esc(BY[id].feel)}</div>` : ''}
     <div class="row"><button id="dGo" class="go ${run ? 'on' : ''}">${run ? '■ Stop' : '▶ Start'}</button><button id="ctNext" class="sm nextb">Next ▶</button></div>
+    <div class="row tg"><button id="cAuto" class="${S.cont.auto ? 'on' : ''}">${S.cont.auto ? 'Switching on' : 'Switching off'}</button></div>
     <div class="ccount" id="cCount">${countHTML(run ? run.cbar ?? null : null, contBars())}</div>
     ${formula()}
     ${changedHTML}
@@ -696,6 +698,31 @@ function strikeBlock() {
     ${open ? `<p>Your open ${esc(open)} string is the root: let it ring under fretted lines, a built-in tanpura.</p>` : ''}
   </section>`;
 }
+// the 1-2-3-5 cell: which ones live in this mode, what each says over the root, and how to practise them
+function cellBlock() {
+  const id = S.cont.cur, src = MD.CHORD_SRC[id] || id, pcs = MD.pcsOf(src), r0 = rootName();
+  const col = (TIPS[src]?.colour || []).map(semi);
+  const cells = [];
+  for (const r of pcs) for (const [kind, sh] of [['major', [0, 2, 4, 7]], ['minor', [0, 2, 3, 7]]]) {
+    const ps = sh.map((x) => (r + x) % 12);
+    if (ps.every((x) => pcs.includes(x))) cells.push({ r, kind, ps, colour: ps.some((x) => col.includes(x)) });
+  }
+  const over = (c) => c.ps.map((x) => T.prettyIv(MD.ivName(src, x))).join(' ');
+  const notes = (c) => c.ps.map((x) => nameSemis(x)).join(' ');
+  const best = cells.filter((c) => c.r !== 0 && c.colour)[0];
+  return `<h4>The 1‑2‑3‑5 cell</h4>
+    <p>Four notes: a triad’s root, 2nd, 3rd and 5th (1‑2‑3‑5, or 1‑2‑♭3‑5 on a minor triad). It is the pattern Coltrane ran through “Giant Steps”, and McLaughlin builds lines out of it the same way: a small, singable unit you can move anywhere, instead of running the whole scale.</p>
+    ${cells.length ? `<p>In ${esc(titleOf())} you can play one on ${esc(cells.length)} note${cells.length > 1 ? 's' : ''}. Each one, heard over the ${esc(r0)} drone, is a different set of colours:</p>
+      <ul class="cells">${cells.map((c) => `<li class="${c.colour ? 'c' : ''}"><b>${esc(nameSemis(c.r))} ${c.kind}</b> <span>${esc(notes(c))}</span> <i>= ${esc(over(c))} over ${esc(r0)}</i></li>`).join('')}</ul>` : `<p>This scale has no 1‑2‑3‑5 cell inside it; use its triads as cells instead.</p>`}
+    <p><b>How to practise it</b></p>
+    <ol>
+      <li>Play the cell from every note that has one, up through the position, one cell per beat in 16ths. The “1‑2‑3‑5 cells” drill in Things to play runs this through the scale.</li>
+      <li>Alternate directions: one cell up (1‑2‑3‑5), the next down (5‑3‑2‑1). Then try the other orders: 3‑2‑1‑5, 1‑2‑5‑3, 5‑1‑2‑3. Each cell has 24.</li>
+      <li>Play the four-note cells as triplets: the pattern now starts on a different part of the beat each time, the kind of rhythmic overlap McLaughlin uses.</li>
+      <li>Superimpose: over the drone, play a cell that isn’t on the root.${best ? ` Here the ${esc(nameSemis(best.r))} ${esc(best.kind)} cell (${esc(notes(best))}) gives ${esc(over(best))}: it holds the colour note, so it says ${esc(nameOf(src))} without touching the root.` : ''} Then leave the mode with a cell from outside it (a half step up) and resolve back into one that’s inside.</li>
+      <li>Take one cell and develop it for a few minutes: change the order, the rhythm and the accents before moving on.</li>
+    </ol>`;
+}
 // how McLaughlin approaches a mode over a drone, with this mode's notes filled in
 function mclBlock() {
   const id = S.cont.cur, src = MD.CHORD_SRC[id] || id, r0 = rootName();
@@ -723,6 +750,7 @@ function mclBlock() {
       <li>Take one 3–4 note motif and develop it rhythmically for a few minutes before changing it.</li>
       <li>One superimposition: leave the mode and come back on purpose.</li>
     </ol>
+    ${cellBlock()}
     <p class="small">Listen and transcribe: “Meeting of the Spirits” (Mahavishnu Orchestra, The Inner Mounting Flame) and anything by Shakti. His DVD This Is the Way I Do It covers his improvising and rhythm.</p>
   </details>`;
 }
@@ -761,6 +789,7 @@ function bind() {
   if (mcl) mcl.ontoggle = () => { S.cont.mclShut = !mcl.open; save(); };
   $app.querySelectorAll('[data-what]').forEach((b) => (b.onclick = () => { const p = PR[b.dataset.what]; sheet(`${isBest(scId(), p.id) ? '★ ' : ''}${p.name}`, `<div class="howto">${drillText(p)}</div>`); }));
   on('cCr', 'onchange', (e) => { S.cont.cr = e.target.value; crShow = null; crPhase = null; lit = null; if (run) run.cr = null; save(); render(); });
+  on('cAuto', 'onclick', () => { S.cont.auto = !S.cont.auto; if (run) run.cbar = 0; save(); render(); });
   on('cGap', 'onchange', (e) => { S.cont.gap = Number(e.target.value); if (run) run.cr = null; save(); render(); });
   $app.querySelectorAll('[data-lvl]').forEach((b) => (b.onclick = () => { S.cont.lvl = Number(b.dataset.lvl); if (run) run.cr = null; save(); render(); }));
   on('cSet', 'onchange', (e) => { S.cont.set = e.target.value; CT.restart(S.cont, S.cont.set); if (run) run.cbar = 0; redo(); });
