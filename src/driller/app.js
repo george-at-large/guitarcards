@@ -19,6 +19,7 @@ import { BUILD } from './build.js';
 import * as CT from './continuous.js';
 import * as MD from './modal.js';
 import * as CR from './callresp.js';
+import { anchorsFor } from './anchor.js';
 
 // ---------- state ----------
 const KEY = 'driller.v1';
@@ -513,11 +514,19 @@ function transport(label = 'Start') {
     </div>`;
 }
 
+// the anchor box: the chords you'd actually play this scale over, each in a key and a progression
+function anchorBlock(id = scId()) {
+  const l = anchorsFor(id, data.root);
+  if (!l.length) return '';
+  return `<div class="anchor"><b>Anchor</b><span class="asub">Where you’d play ${esc(titleOf())}</span><ul>${l.map((a) => `<li><span class="ach">${esc(a.chord)}</span><span class="aw">${esc(a.where)}${a.from ? `<i> · start the scale on ${esc(a.from)}</i>` : ''}</span>${a.prog.length ? `<span class="apr">${a.prog.map((c) => (c.on ? `<b>${esc(c.name)}</b>` : esc(c.name))).join(' ')}</span>` : ''}</li>`).join('')}</ul></div>`;
+}
+
 function drillPanel() {
   return `
     <div class="cap"><b>${esc(titleOf())}</b><span class="capb"><button id="dFit" class="tipsb fitb">Play it over</button><button id="dTips" class="tipsb">Tips</button></span></div>
     ${RATING[S.scale] ? `<div class="rate"><span>${stars(S.scale)}</span> ${esc(RATING[S.scale][1])}</div>` : ''}
     ${formula()}
+    ${anchorBlock()}
     <div class="menus">
       <label class="k"><span>Key</span><select id="dKey">${keyOpts()}</select></label>
       <label><span>Scale</span><select id="dScale">${scaleOpts()}</select></label>
@@ -588,6 +597,7 @@ function gamePanel() {
     <div class="row tg"><button id="gSet">Game settings</button><button id="dTips">Tips</button></div>
     <div class="howto">${drillText(p, false)}</div>
     ${formula()}
+    ${anchorBlock()}
     ${transport()}
     <div class="count">${S.game.done} dealt</div>`;
 }
@@ -608,6 +618,7 @@ function numbersPanel() {
     </div>
     <div class="flick scl"><button id="nPrev" aria-label="Previous scale">◀</button><div class="sname"><b>${esc(titleOf())}</b><span>${pool.indexOf(S.scale) + 1} / ${pool.length}</span></div><button id="nNext" aria-label="Next scale">▶</button></div>
     ${formula()}
+    ${anchorBlock()}
     <div class="menus">
       <label class="k"><span>Key</span><select id="dKey">${keyOpts()}</select></label>
       <label><span>Flick through</span><select id="nPool">${[['all', 'All scales'], ['group', 'This family'], ['7', '7-note scales']].map(([v, l]) => opt(v, l, S.num.pool)).join('')}</select></label>
@@ -641,6 +652,7 @@ function contPanel() {
     <div class="ccount" id="cCount">${countHTML(run ? run.cbar ?? null : null, contBars())}</div>
     ${formula()}
     ${changedHTML}
+    ${anchorBlock(id)}
     <div class="ctips">
       ${colour.length ? `<p><b>Target</b> ${esc(colour.join(', '))}: the ${esc(nameOf(id))} sound. Land phrases on the chord tones ${esc(tones)}.</p>` : `<p><b>Target</b> the chord tones ${esc(tones)}.</p>`}
       ${runBlock(id)}
@@ -1086,6 +1098,7 @@ function openHelp() {
     ${row('Game', 'Deals a random scale, key, area and drill. Hold keeps one of them the same on the next deal. New deal can come every few bars while the metronome runs. Game settings choose what gets dealt.')}
     ${row('Numbers', 'A line of scale degrees to play in order, e.g. 1 3 5 9 7 4. 8 and above are an octave up (9 is the 2nd an octave higher). The line stays put while ◀ ▶ change the scale, so the same shape of melody comes out in each scale. A crossed-out number isn’t in that scale: skip it. Show the line numbers its notes on the neck in order.')}
     ${row('Modal Mode', 'Pick a key and the mode changes by itself every few bars over a root drone, on the bar line. Modes: random from a set (every scale, three stars and up, four stars and up, the seven major modes), or the ladder: the seven modes from brightest (Lydian) to darkest (Locrian), one rung per switch so only one note changes. Straight through walks it down and back up; random steps go up or down a rung at random. The extended ladder adds the melodic minor, harmonic minor and harmonic major modes (seventeen in all). +5th adds the 5th to the drone (and tunes the tanpura’s first string to it). The note that just changed has a white outline on the neck; a hollow ring shows where it was. In the last bar before a switch, Next shows what is coming. Next ▶ switches straight away. Call and response plays a short riff in the mode, on the click, then leaves the same number of bars for you to play it back: by eye (the notes light up, then stay numbered while it’s your turn) or by ear (nothing lights). Five levels: Very easy is one bar of a few stepwise notes ending on the root; Easy one bar with 8ths and small skips; Medium two bars, mostly on the beat; Hard two bars of syncopated 8ths; Very hard two bars with 16th runs and odd groupings. Switches wait until a call and its reply are done. Below: chords to strike in the mode (a vamp, triads over the root, quartal voicings, with grips) and a guide to playing it like John McLaughlin.')}
+    ${row('Anchor', 'The chords you’d actually play this scale over, in this key: the chord, where you’d meet it (ii in G major, a one-chord vamp…) and a progression with that chord in bold. When the scale doesn’t start on the chord’s root (A minor pentatonic over Dm7), it says which note of the chord to start the scale on. Play it over has grips for these chords.')}
     ${row('Tips', 'For this scale: what to play it over, its colour notes, how to find it, how to practise it, and its best drills.')}
   `);
 }

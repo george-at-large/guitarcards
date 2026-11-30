@@ -329,3 +329,14 @@ button:disabled { opacity: .35; }
 #driller.v .qsw::-webkit-scrollbar { display: none; }
 #driller.v .qsw .ql { display: none; }
 #driller.v .qsw button { flex: none; white-space: nowrap; padding: 6px 8px; font-size: 12.5px; }
+
+/* Anchor: the chords you'd play the scale over */
+.anchor { flex: none; display: flex; flex-direction: column; gap: 3px; padding: 9px 10px; border-radius: 12px; background: rgba(240, 180, 80, 0.07); border: 1px solid rgba(240, 180, 80, 0.3); font-size: 13.5px; color: var(--soft); }
+.anchor > b { color: var(--amber); }
+.anchor .asub { font-size: 12px; opacity: 0.75; margin-top: -2px; }
+.anchor ul { margin: 2px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.anchor li { line-height: 1.35; }
+.anchor .ach { font-weight: 700; color: var(--text); font-size: 15px; margin-right: 6px; }
+.anchor .aw i { opacity: 0.7; }
+.anchor .apr { display: block; font-size: 12.5px; opacity: 0.85; letter-spacing: 0.02em; }
+.anchor .apr b { color: var(--amber); }
