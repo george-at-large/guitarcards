@@ -1,0 +1,17 @@
+{
+  "id": "./radio.html",
+  "name": "Chord Radio",
+  "short_name": "Chord Radio",
+  "description": "Hear where chords go, and why: endless narrated progressions, and a map of every next chord.",
+  "start_url": "./radio.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#14120e",
+  "theme_color": "#14120e",
+  "icons": [
+    { "src": "icons/radio-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/radio-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/radio-180.png", "sizes": "180x180", "type": "image/png" }
+  ]
+}

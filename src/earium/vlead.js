@@ -35,7 +35,7 @@ function chordInfo({ rootPc, q, bass }, n, freeBass) {
 }
 
 // every voicing of a chord for n voices
-function candidates(ch, n, freeBass) {
+export function candidates(ch, n, freeBass) {
   const info = chordInfo(ch, n, freeBass);
   const R = RANGES[n], out = [], cur = [];
   const go = (k) => {
@@ -63,7 +63,7 @@ function candidates(ch, n, freeBass) {
   go(0);
   return out;
 }
-const parallel = (a, b) => {
+export const parallel = (a, b) => {
   let p = 0;
   for (let i = 0; i < a.length; i++) for (let j = i + 1; j < a.length; j++) {
     const i1 = (a[j] - a[i]) % 12, i2 = (b[j] - b[i]) % 12;
