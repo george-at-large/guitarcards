@@ -1,0 +1,1205 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Key Map</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+:root{
+  --bg:#f6f2e9; --band:#eee8da; --card:#fffdf8; --ink:#1d1b18; --muted:#635d52; --faint:#d9d0bd; --chip:#eee8da;
+  --dia:#23894f; --mi:#2463c9; --sec:#c95f0e; --sub:#7f3fcf; --dim:#cc3030; --sl:#0e8285;
+  --col:#b7791f; --on:#fff;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#121419; --band:#1a1d24; --card:#1f232b; --ink:#ece9e2; --muted:#a39f95; --faint:#323743; --chip:#2a2f39;
+  --dia:#4ade80; --mi:#60a5fa; --sec:#fb923c; --sub:#c084fc; --dim:#f87171; --sl:#2dd4bf; --col:#f0b429; --on:#111; color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#121419; --band:#1a1d24; --card:#1f232b; --ink:#ece9e2; --muted:#a39f95; --faint:#323743; --chip:#2a2f39;
+  --dia:#4ade80; --mi:#60a5fa; --sec:#fb923c; --sub:#c084fc; --dim:#f87171; --sl:#2dd4bf; --col:#f0b429; --on:#111; color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,"Helvetica Neue",Helvetica,Arial,sans-serif;-webkit-text-size-adjust:100%}
+button,select{font:inherit;color:inherit}
+.mono{font-family:"SF Mono",Menlo,Monaco,Consolas,monospace}
+
+/* header */
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--card);border-bottom:1px solid var(--faint);padding-top:10px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--card)}
+.top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.top h1{font-size:19px;margin:0;letter-spacing:-.3px;flex:1;white-space:nowrap}
+.top select,.top button{padding:6px 10px;border-radius:9px;border:1px solid var(--faint);background:var(--bg);cursor:pointer}
+.tabs{display:flex;gap:4px;overflow-x:auto;margin-top:10px;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{border:0;background:none;padding:8px 12px 10px;border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap;color:var(--muted);font-weight:600}
+.tabs button.on{color:var(--ink);border-bottom-color:var(--ink)}
+.tabs button small{font-weight:500;opacity:.75}
+
+main{max-width:1560px;margin:0 auto;padding-block:18px 80px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h2{font-size:28px;margin:4px 0 4px;letter-spacing:-.6px}
+.lede{color:var(--muted);margin:0 0 18px;max-width:900px}
+.label{font-size:12px;font-weight:800;letter-spacing:1.4px;text-transform:uppercase;margin:26px 0 8px}
+.label span{text-transform:none;letter-spacing:0;font-weight:400;color:var(--muted);font-size:14px;margin-left:6px}
+
+/* category guide */
+.cats{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
+.cat{border-radius:12px;padding:12px 14px;background:var(--card);border:1px solid var(--faint);border-left:6px solid var(--c)}
+.cat b{display:block;color:var(--c);margin-bottom:2px}
+.cat p{margin:0;color:var(--muted);font-size:14px}
+
+/* legend */
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;color:var(--muted);font-size:14px}
+.legend .n{margin-right:4px}
+
+/* glance strip */
+.glance{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(132px,1fr);gap:6px;overflow-x:auto;padding-bottom:6px}
+.gcell{background:var(--card);border:1px solid var(--faint);border-radius:11px;padding:8px}
+.gcell.off{background:var(--band)}
+.gcell h4{margin:0;font-size:18px;display:flex;justify-content:space-between;align-items:baseline}
+.gcell h4 small{font-size:11px;color:var(--muted);font-weight:500}
+.gcell .nm{color:var(--muted);font-weight:700;font-size:13px;margin-bottom:6px}
+.gchip{display:flex;justify-content:space-between;gap:6px;align-items:center;width:100%;border:0;border-left:4px solid var(--c);background:color-mix(in srgb,var(--c) 15%,transparent);border-radius:6px;padding:4px 7px;margin-top:4px;cursor:pointer;text-align:left}
+.gchip b{color:var(--c);font-size:14px}
+.gchip span{font-size:12px;color:var(--muted);font-weight:600;white-space:nowrap}
+
+/* map */
+.map{columns:1}
+@media (min-width:2100px){ .map{columns:2;column-gap:34px} }
+.pos{break-inside:avoid;display:grid;grid-template-columns:118px 1fr;gap:0 10px;padding:16px 14px;border-radius:16px;margin-bottom:12px;position:relative}
+.pos:nth-child(odd){background:var(--band)}
+.rail{position:relative}
+.rail .fret{width:36px;height:36px;border-radius:50%;border:2px solid var(--ink);display:grid;place-items:center;font-weight:800}
+.rail .fret.dia{background:var(--ink);color:var(--bg)}
+.rail .deg{font-size:34px;font-weight:800;letter-spacing:-1px;line-height:1.05;margin-top:6px}
+.rail .deg.long{font-size:25px}
+.rail .nn{font-weight:700;font-size:17px}
+.rail .pn{color:var(--muted);font-size:13px}
+.rail .fr{color:var(--muted);font-size:12px}
+.empty{color:var(--muted);font-style:italic;align-self:center;font-size:14px}
+.blocks{display:flex;flex-direction:column;gap:22px;min-width:0}
+.block{display:grid;grid-template-columns:minmax(290px,400px) minmax(0,1fr);gap:0 30px;align-items:start;scroll-margin-top:120px}
+.block.flash .card{box-shadow:0 0 0 3px var(--c)}
+
+.card{background:var(--card);border:1.5px solid color-mix(in srgb,var(--c) 40%,transparent);border-left:7px solid var(--c);border-radius:12px;padding:12px 14px;transition:box-shadow .3s}
+.card .hd{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.card .rn{font-size:21px;font-weight:800;letter-spacing:-.3px;line-height:1.2}
+.card .tag{background:color-mix(in srgb,var(--c) 17%,transparent);color:var(--c);font-weight:800;border-radius:999px;padding:2px 11px;white-space:nowrap}
+.card .fn{color:var(--muted);margin:6px 0 8px;font-size:14.5px}
+.card .iv{font-weight:600;font-size:14px}
+.card .iv b{color:var(--c);font-family:-apple-system,"Helvetica Neue",Helvetica,Arial,sans-serif;margin-left:6px}
+.card .land{margin-top:6px;font-size:14px}
+.card .land b{background:var(--c);color:var(--on);border-radius:6px;padding:0 6px;margin-right:2px}
+.card .use{border-top:1px solid var(--faint);margin-top:10px;padding-top:8px;display:grid;grid-template-columns:auto 1fr;gap:0 10px;font-size:14px}
+.card .use .k{font-size:10.5px;font-weight:800;letter-spacing:1.2px;color:var(--c);padding-top:3px}
+.card .use .r{font-weight:700}
+.card .use .nt{color:var(--muted);font-weight:600}
+
+/* scale tree */
+.scales{position:relative;padding-left:20px;margin-top:2px}
+.scales::before{content:"";position:absolute;left:-30px;top:21px;width:30px;border-top:2px solid var(--c)}
+.sc{position:relative;padding:4px 0 10px}
+.sc::before{content:"";position:absolute;left:-20px;top:21px;width:16px;border-top:2px solid var(--c);opacity:.75}
+.sc::after{content:"";position:absolute;left:-20px;top:0;bottom:0;border-left:2px solid var(--c);opacity:.75}
+.sc:first-child::after{top:21px}
+.sc:last-child::after{bottom:calc(100% - 21px)}
+.sc:first-child:last-child::after{display:none}
+.pill{display:inline-block;border:2px solid var(--c);border-radius:999px;padding:3px 12px;font-weight:700;background:var(--card)}
+.sc.first .pill{background:var(--c);color:var(--on)}
+.sc.alt .pill{border-style:dashed}
+.why{color:var(--muted);font-size:14px;margin:4px 0 0 2px}
+.why b{color:var(--ink);font-weight:700}
+.notes{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 0 2px}
+.n{display:inline-flex;flex-direction:column;align-items:center;min-width:36px;padding:2px 5px 1px;border-radius:7px;background:var(--chip);font-weight:700;font-size:13.5px;line-height:1.15}
+.n small{font-size:10.5px;font-weight:600;color:var(--muted)}
+.n.land{background:var(--c);color:var(--on)} .n.land small{color:var(--on);opacity:.85}
+.n.tone{box-shadow:inset 0 0 0 1.5px var(--c)}
+.n.col{box-shadow:inset 0 0 0 2px var(--col);background:color-mix(in srgb,var(--col) 16%,transparent)}
+.n.avoid{opacity:.42;text-decoration:line-through}
+.hint{font-size:13px;color:var(--muted);margin:5px 0 0 2px}
+.hint i{font-style:normal;font-weight:700;color:var(--col)}
+
+/* panels */
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
+.box{background:var(--card);border:1px solid var(--faint);border-radius:13px;padding:14px}
+.box h3{margin:0 0 4px;font-size:16.5px}
+.box h3 .num{font-weight:700;margin-right:4px}
+.box .how{font-weight:700;color:var(--muted)}
+.box .ivs{background:var(--band);border-radius:8px;text-align:center;font-weight:700;font-size:18px;padding:6px;margin:8px 0}
+.box p{margin:0;color:var(--muted);font-size:14px}
+.box .eg{margin-top:8px;font-weight:700;font-size:14px}
+
+/* quiz */
+.qset{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+.seg{display:inline-flex;border:1px solid var(--faint);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:var(--card);padding:7px 12px;cursor:pointer;color:var(--muted);font-weight:600}
+.seg button.on{background:var(--ink);color:var(--bg)}
+.score{margin-left:auto;font-weight:700;color:var(--muted)}
+.qcard{max-width:760px;background:var(--card);border:1px solid var(--faint);border-radius:16px;padding:18px}
+.qcard .qk{font-size:12px;font-weight:800;letter-spacing:1.3px;color:var(--muted);text-transform:uppercase}
+.qcard .qq{font-size:21px;font-weight:700;margin:6px 0 14px;letter-spacing:-.2px}
+.opts{display:grid;gap:8px}
+.opts button{text-align:left;padding:12px 14px;border-radius:11px;border:1.5px solid var(--faint);background:var(--bg);cursor:pointer;font-weight:600;font-size:16px}
+.opts button.right{border-color:var(--dia);background:color-mix(in srgb,var(--dia) 18%,transparent)}
+.opts button.wrong{border-color:var(--dim);background:color-mix(in srgb,var(--dim) 15%,transparent)}
+.opts button:disabled{cursor:default}
+.explain{margin-top:14px}
+.explain .card{margin-top:8px}
+.next{margin-top:14px;padding:10px 18px;border-radius:11px;border:0;background:var(--ink);color:var(--bg);font-weight:700;cursor:pointer}
+
+/* clickable */
+.card,.pill,.prog{cursor:pointer}
+.card:hover{box-shadow:0 0 0 2px color-mix(in srgb,var(--c) 45%,transparent)}
+.pill:hover{filter:brightness(1.08)}
+.more{font-size:12px;color:var(--c);font-weight:700;margin-top:6px}
+
+/* detail sheet */
+.veil{position:fixed;inset:0;background:rgba(0,0,0,.38);z-index:20;opacity:0;pointer-events:none;transition:opacity .2s}
+.sheet{position:fixed;z-index:21;background:var(--card);overflow-y:auto;-webkit-overflow-scrolling:touch;transition:transform .25s ease;
+  top:0;right:0;bottom:0;width:min(560px,100%);transform:translateX(105%);box-shadow:-10px 0 40px rgba(0,0,0,.25);padding:18px 20px 60px}
+body.open .veil{opacity:1;pointer-events:auto}
+body.open .sheet{transform:none}
+@media (max-width:700px){ .sheet{top:auto;left:0;width:100%;height:86vh;border-radius:18px 18px 0 0;transform:translateY(105%);padding:14px max(16px,env(safe-area-inset-right,0px)) calc(50px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))} }
+.sheet .x{position:sticky;top:0;float:right;border:0;background:var(--band);border-radius:50%;width:34px;height:34px;font-size:18px;cursor:pointer}
+.sheet h3{font-size:24px;margin:4px 0 2px;letter-spacing:-.4px}
+.sheet .sub{color:var(--muted);margin-bottom:10px}
+.sheet h4{font-size:12px;letter-spacing:1.3px;text-transform:uppercase;margin:20px 0 6px;color:var(--c)}
+.sheet p{margin:6px 0}
+.sheet ul{margin:6px 0;padding-left:18px} .sheet li{margin:4px 0}
+.vl{display:grid;grid-template-columns:auto auto auto 1fr;gap:3px 10px;font-size:14.5px;align-items:center}
+.vl .n{min-width:40px}
+.vl .mv{color:var(--muted)} .vl .mv.hs{color:var(--ink);font-weight:700}
+.chain{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}
+.chain .c{border-radius:9px;padding:4px 10px;background:color-mix(in srgb,var(--c) 15%,transparent);border-left:4px solid var(--c);font-weight:700}
+.chain .c small{display:block;font-size:11px;color:var(--muted);font-weight:600}
+.chain .ar{color:var(--muted)}
+.tri{display:flex;flex-wrap:wrap;gap:6px}
+.tri span{background:var(--band);border-radius:8px;padding:4px 9px;font-size:14px}
+.tri b{margin-right:4px}
+
+/* harmony tab */
+.prog{background:var(--card);border:1px solid var(--faint);border-radius:13px;padding:12px 14px}
+.prog:hover{border-color:var(--ink)}
+.prog h3{margin:0 0 2px;font-size:16.5px}
+.prog .gen{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:1px}
+.prog .rns{font-weight:700;margin-top:6px}
+.prog .nts{color:var(--muted);font-weight:600}
+.prog p{margin:6px 0 0;color:var(--muted);font-size:14px}
+table.t{border-collapse:collapse;width:100%;font-size:14.5px;background:var(--card);border-radius:12px;overflow:hidden}
+table.t td,table.t th{padding:8px 10px;border-bottom:1px solid var(--faint);text-align:left;vertical-align:top}
+table.t th{font-size:12px;letter-spacing:1px;text-transform:uppercase;color:var(--muted)}
+.scrollx{overflow-x:auto}
+
+@media (max-width:900px){
+  .block{grid-template-columns:1fr}
+  .scales{margin:10px 0 0 22px}
+  .scales::before{left:0;top:-10px;width:0;height:12px;border-top:0;border-left:2px solid var(--c)}
+  .sc:first-child::after{top:0}
+}
+@media (max-width:640px){
+  main{padding-block:14px 70px}
+  .pos{grid-template-columns:1fr;padding:12px 10px}
+  .rail{display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+  .rail .deg{margin:0;font-size:28px}
+  .rail .deg.long{font-size:22px}
+  .rail .pn,.rail .fr{margin-left:2px}
+  .block{grid-template-columns:1fr}
+  .card .rn{font-size:19px}
+  h2{font-size:23px}
+  .top h1{font-size:17px}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <h1>Key Map</h1>
+    <label>Key <select id="key"></select></label>
+    <button id="theme" title="Light / dark">◐</button>
+  </div>
+  <nav class="tabs" id="tabs"></nav>
+</header>
+<main id="main"></main>
+<div class="veil" id="veil"></div>
+<aside class="sheet" id="sheet" aria-modal="true" role="dialog"></aside>
+
+<script>
+/* ═════════════════════════ Notes & keys ═════════════════════════ */
+const LET = 'CDEFGAB', NAT = [0,2,4,5,7,9,11];
+const TONIC = {
+  major:['C','D♭','D','E♭','E','F','F♯','G','A♭','A','B♭','B'],
+  minor:['C','C♯','D','E♭','E','F','F♯','G','G♯','A','B♭','B'],
+};
+let KEY = {l:0, p:0};
+function setKey(pc, mode){ const n = TONIC[mode][pc]; KEY = {l: LET.indexOf(n[0]), p: pc, name: n + (mode==='major'?' major':' minor')}; }
+function note(d, s){ return spellLP(KEY.l + d, KEY.p + s); }
+function spellLP(Lr, tr){
+  const L = ((Lr % 7) + 7) % 7, target = ((tr % 12) + 12) % 12;
+  const dif = l => ((target - NAT[l]) % 12 + 18) % 12 - 6, A = {'-1':'♭','0':'','1':'♯'};
+  if (Math.abs(dif(L)) <= 1) return LET[L] + A[dif(L)];
+  const alt = [L, (L+1)%7, (L+6)%7].sort((a,b) => Math.abs(dif(a)) - Math.abs(dif(b)))[0];
+  return LET[alt] + A[dif(alt)];
+}
+const fill = t => String(t).replace(/\{(\d+):(\d+)\}/g, (_, d, s) => note(+d, +s));
+const esc = t => String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const F = t => esc(fill(t));
+function tok(iv){ // '♭7' → {step, semi}
+  const m = iv.match(/^([♭♯]*)(\d+)$/); const acc = [...m[1]].reduce((a,c)=>a+(c==='♯'?1:-1),0);
+  const step = (+m[2]-1) % 7; return {step, semi: ((NAT[step] + acc) % 12 + 12) % 12, iv};
+}
+
+/* ═════════════════════════ Scales ═════════════════════════
+   formula from the scale's root; COL = the semitones (from the scale root) that give it its flavour */
+const SCALE = {
+  'Ionian':'1 2 3 4 5 6 7', 'Dorian':'1 2 ♭3 4 5 6 ♭7', 'Phrygian':'1 ♭2 ♭3 4 5 ♭6 ♭7', 'Lydian':'1 2 3 ♯4 5 6 7',
+  'Mixolydian':'1 2 3 4 5 6 ♭7', 'Aeolian':'1 2 ♭3 4 5 ♭6 ♭7', 'Locrian':'1 ♭2 ♭3 4 ♭5 ♭6 ♭7', 'Locrian ♮2':'1 2 ♭3 4 ♭5 ♭6 ♭7',
+  'Melodic Minor':'1 2 ♭3 4 5 6 7', 'Harmonic Minor':'1 2 ♭3 4 5 ♭6 7', 'Harmonic Major':'1 2 3 4 5 ♭6 7',
+  'Phrygian Dominant':'1 ♭2 3 4 5 ♭6 ♭7', 'Mixolydian ♭13':'1 2 3 4 5 ♭6 ♭7', 'Lydian Dominant':'1 2 3 ♯4 5 6 ♭7',
+  'Altered':'1 ♭2 ♯2 3 ♭5 ♭6 ♭7', 'Whole Tone':'1 2 3 ♯4 ♯5 ♭7', 'Half–Whole Diminished':'1 ♭2 ♯2 3 ♯4 5 6 ♭7',
+  'Whole–Half Diminished':'1 2 ♭3 4 ♭5 ♭6 ♭♭7 7', 'Diminished Arpeggio':'1 ♭3 ♭5 ♭♭7',
+  'Major Pentatonic':'1 2 3 5 6', 'Minor Pentatonic':'1 ♭3 4 5 ♭7', 'Minor Pentatonic / Blues':'1 ♭3 4 ♭5 5 ♭7',
+};
+const COL = { 'Lydian':[6], 'Lydian Dominant':[6], 'Dorian':[9], 'Phrygian':[1], 'Aeolian':[8], 'Locrian':[1], 'Locrian ♮2':[2],
+  'Melodic Minor':[9,11], 'Harmonic Minor':[8,11], 'Harmonic Major':[8], 'Phrygian Dominant':[1,8], 'Mixolydian ♭13':[8],
+  'Altered':[1,3,6,8], 'Whole Tone':[6,8], 'Half–Whole Diminished':[1,3,6], 'Minor Pentatonic / Blues':[6], 'Mixolydian':[10] };
+const baseName = n => n.replace(/\s*\(.*\)$/, '');
+
+/* ═════════════════════════ Content ═════════════════════════
+   chord: p = fret position (semitones above tonic), c = category, lv = 1 simple / 2 full only,
+   d,s = chord root (letter steps, semitones) above the tonic, rn = numerals, sh = short name,
+   ex = suffix for the chord symbol, t = chord tones, x = extensions, fn = what it does,
+   role = one-line job (used by the quiz), use = [numerals, note names],
+   sc = scales [name, why, root?] — root [d,s] from the tonic when the scale starts on another note.  */
+const DIM = '1 ♭3 ♭5 ♭♭7';
+const dimScales = (td, ts) => [
+  ['Diminished Arpeggio', 'Just the 4 chord tones, each a minor 3rd apart. Slide the shape up 3 frets: same 4 notes.'],
+  ['Whole–Half Diminished', 'Every chord tone plus the note a whole step above it. Symmetric — repeats every 3 frets.'],
+  ['Harmonic Minor', `Rule: over any passing °7, play the harmonic minor of the chord it leads to — the °7 is that scale’s own 7th chord. Here that’s {${td}:${ts}}, so you’re already in the key you land on.`, [td, ts]],
+];
+
+const MAJOR = {
+  title:'major', diatonic:[0,2,4,5,7,9,11],
+  pos:[['1','Tonic',[0]],['♭2 / ♯1','Flat two',[1,0]],['2','Supertonic',[1]],['♭3 / ♯2','Flat three',[2,1]],['3','Mediant',[2]],['4','Subdominant',[3]],
+       ['♯4','Sharp four',[3]],['5','Dominant',[4]],['♭6 / ♯5','Flat six',[5,4]],['6','Submediant',[5]],['♭7','Flat seven',[6]],['7','Leading tone',[6]]],
+  cats:{
+    dia:['Diatonic', 'The chords built only from the key’s own major scale. Home base.'],
+    mi:['Borrowed (modal interchange)', 'Taken from the parallel minor or Mixolydian — same root, darker key. Adds the ♭3, ♭6 and ♭7 colours.'],
+    sec:['Secondary dominants & their ii’s', 'A dominant 7 aimed at a chord other than I (“V7 of x”), sometimes with its own ii in front.'],
+    sub:['Tritone substitute', 'A dominant 7 six frets from the V7 it replaces. Same 3rd and ♭7; the bass slides down a half step.'],
+    dim:['Diminished passing', 'A °7 a half step below the chord it leads to, filling the gap. Really a 7♭9 with no root.'],
+    sl:['Slash chords', 'A chord over a different bass note. It lives at its bass note’s fret — but you solo over the upper chord.'],
+  },
+  pentEx:['{4:7} major pent over {0:0}maj7','{4:7} major pent over {3:5}maj7','{1:2} minor pent over {4:7}7','{3:5} major pent over {4:7}7sus4','{6:10} minor pent over {4:7}7alt','{0:0} minor pent over {6:10}'],
+  rules:[
+    ['A °7 is a 7♭9 with no root', '{0:1}°7 is {5:9}7♭9 without the {5:9} — that’s why it pulls up into {1:2}m. Any °7 a half step below a chord acts as that chord’s secondary dominant.'],
+    ['Secondary dominants', 'Heading to a major chord → Mixolydian (the target’s major scale). Heading to a minor chord → Phrygian Dominant (the target’s harmonic minor).'],
+    ['Secondary ii–Vs', 'Any chord can be approached by its own ii–V. Into a major chord the ii is m7 (vm7 → I7 → IV); into a minor chord it is ø7 (iiiø7 → VI7 → ii).'],
+    ['Tritone subs', 'A V7 and the dominant 6 frets away share the same 3rd and ♭7. Lydian Dominant on the sub has exactly the same notes as Altered on the original.'],
+    ['Borrowed chords', 'iv, iiø7, ♭III, ♭VI, ♭VII and ♭VII7 all come from {0:0} minor. {0:0} minor pentatonic fits them: it’s ♭III’s own pentatonic, rule ① on ♭VI, rule ⑥ on ♭VII.'],
+    ['Slash chords', 'Play over the upper chord, not the bass note. The bass is usually just walking: I → V/7 → vi, I → I/3 → IV.'],
+  ],
+  ch:[
+  // 1
+  {p:0,c:'dia',lv:1,d:0,s:0,rn:'I · Imaj7 · I6 · Imaj9',sh:'I',ex:'maj7',t:'1 3 5 7',x:'(6 9)',role:'Home — the tonic',
+   fn:'Home. Every phrase wants to land here — the most stable chord in the key.',
+   use:['Imaj7 → vim7 → iim7 → V7','{0:0}maj7 → {5:9}m7 → {1:2}m7 → {4:7}7'],
+   sc:[['Ionian (major scale)','The key’s own scale. Its 4th ({3:5}) rubs against the 3rd — pass through it, don’t hold it.'],
+       ['Major Pentatonic','The major scale minus the 4th and 7th, so nothing can clash. The safest sound there is.'],
+       ['Lydian','Raises the 4th to ♯4 ({3:6}) — removes the clash and adds a dreamy, modern sheen.'],
+       ['Major Pentatonic','Rule ①: over any maj7 chord, play the major pentatonic from its 5th → 5 6 7 9 3. No root, no clashing 4th, the 7 and 9 for free: a maj9 sound. Here {4:7} over {0:0}.',[4,7]]]},
+  {p:0,c:'sec',lv:1,d:0,s:0,rn:'I7',sh:'I7',ex:'7',t:'1 3 5 ♭7',x:'(9 13)',role:'V7 of IV (and the blues tonic)',
+   fn:'V7 of IV. Adding the ♭7 ({6:10}) turns home into a launch pad toward IV. Also the blues tonic.',
+   use:['I → I7 → IV','{0:0} → {0:0}7 → {3:5}'],
+   sc:[['Mixolydian','Major scale with a ♭7 — exactly the notes of {3:5} major, the chord you’re heading to.'],
+       ['Minor Pentatonic / Blues','The blues sound: the ♭3 ({2:3}) rubbing against the chord’s 3rd ({2:4}) is the blues itself.'],
+       ['Major Pentatonic','The sweeter, country side. Mix it with the minor pentatonic.']]},
+  // ♭2
+  {p:1,c:'sub',lv:2,d:1,s:1,rn:'♭II7',sh:'♭II7',ex:'7',t:'1 3 5 ♭7',x:'(9 ♯11)',role:'Tritone sub for V7',
+   fn:'Tritone sub for V7: it shares the 3rd and ♭7 of {4:7}7, but its bass slides down a half step into I.',
+   use:['iim7 → ♭II7 → Imaj7','{1:2}m7 → {1:1}7 → {0:0}maj7'],
+   sc:[['Lydian Dominant','Mixolydian with a ♯11. Same 7 notes as {4:7} Altered — so it sounds like the V7 it replaces, with extra tension.'],
+       ['Mixolydian','The simpler rock / blues choice. Its 4th ({4:6}) clashes — use it only in passing.']]},
+  {p:1,c:'dim',lv:1,d:0,s:1,rn:'♯i°7',sh:'♯i°7',ex:'°7',t:DIM,x:'',role:'Passing °7 into ii',
+   fn:'Passing chord a half step below ii — it pushes up into it. It is {5:9}7♭9 (V7/ii) with the root left off.',
+   use:['Imaj7 → ♯i°7 → iim7','{0:0}maj7 → {0:1}°7 → {1:2}m7'], sc:dimScales(1,2)},
+  // 2
+  {p:2,c:'dia',lv:1,d:1,s:2,rn:'ii · iim7 · iim9',sh:'ii',ex:'m7',t:'1 ♭3 5 ♭7',x:'(9 11)',role:'The ii of ii–V–I',
+   fn:'The ii of ii–V–I. The most common chord before V.',
+   use:['iim7 → V7 → Imaj7','{1:2}m7 → {4:7}7 → {0:0}maj7'],
+   sc:[['Dorian','Minor scale with a ♮6. It’s simply the key’s major scale played from {1:2}.'],
+       ['Minor Pentatonic','No avoid notes — and the same box also works over the V7 that follows.']]},
+  {p:2,c:'mi',lv:2,d:1,s:2,rn:'iiø7 (iim7♭5)',sh:'iiø7',ex:'m7♭5',t:'1 ♭3 ♭5 ♭7',x:'(11)',role:'Borrowed ii — a minor ii–V into a major I',
+   fn:'Borrowed from {0:0} minor. A darker ii that pulls harder — usually followed by V7♭9.',
+   use:['iiø7 → V7♭9 → Imaj7','{1:2}m7♭5 → {4:7}7♭9 → {0:0}maj7'],
+   sc:[['Locrian','The notes of {0:0} natural minor — the key this chord was borrowed from.'],
+       ['Locrian ♮2','Same, with a ♮9 ({2:4}) instead of the ♭9 — smoother, the modern-jazz choice.']]},
+  {p:2,c:'sec',lv:1,d:1,s:2,rn:'II7',sh:'II7',ex:'7',t:'1 3 5 ♭7',x:'(9 13)',role:'V7 of V',
+   fn:'V7 of V. Its 3rd ({3:6}) sits a half step under {4:7}, so it pulls hard toward V.',
+   use:['I → II7 → V7 → I','{0:0} → {1:2}7 → {4:7}7 → {0:0}'],
+   sc:[['Mixolydian','The key’s scale with one change, ♯4 ({3:6}) — the notes of {4:7} major, where you’re heading.'],
+       ['Lydian Dominant','Adds a ♯11 ({4:8}) — the classic jazz colour on II7.']]},
+  // ♭3
+  {p:3,c:'mi',lv:1,d:2,s:3,rn:'♭III · ♭IIImaj7',sh:'♭III',ex:'',t:'1 3 5',x:'(7)',role:'Borrowed from minor — the rock ♭III',
+   fn:'Borrowed from {0:0} minor. The big rock move — bold and bluesy.',
+   use:['I → ♭III → IV → I','{0:0} → {2:3} → {3:5} → {0:0}'],
+   sc:[['Ionian','Its own major scale = {0:0} natural minor: the very notes the chord was borrowed from.'],
+       ['Minor Pentatonic','Rule: every minor pentatonic has the same 5 notes as the major pentatonic 3 frets up. So {0:0} minor pent = {2:3} major pent — stay in the tonic box for the rock I → ♭III move.',[0,0]]]},
+  {p:3,c:'sub',lv:2,d:2,s:3,rn:'♭III7',sh:'♭III7',ex:'7',t:'1 3 5 ♭7',x:'(9 ♯11)',role:'Tritone sub for VI7',
+   fn:'Tritone sub for VI7 (V7/ii). Slides down a half step into ii — the classic tritone-sub turnaround.',
+   use:['Imaj7 → ♭III7 → iim7 → ♭II7 → I','{0:0}maj7 → {2:3}7 → {1:2}m7 → {1:1}7 → {0:0}'],
+   sc:[['Lydian Dominant','Same 7 notes as {5:9} Altered — sounds like the VI7 it replaces, with the bass a half step above ii.']]},
+  {p:3,c:'dim',lv:2,d:1,s:3,rn:'♯ii°7',sh:'♯ii°7',ex:'°7',t:DIM,x:'',role:'Passing °7 into iii',
+   fn:'Passing chord a half step below iii — walks ii up to iii (or to I/3). It is {6:11}7♭9 (V7/iii) without its root.',
+   use:['iim7 → ♯ii°7 → iiim7','{1:2}m7 → {1:3}°7 → {2:4}m7'], sc:dimScales(2,4)},
+  // 3
+  {p:4,c:'dia',lv:1,d:2,s:4,rn:'iii · iiim7',sh:'iii',ex:'m7',t:'1 ♭3 5 ♭7',x:'',role:'Mediant — a softer I',
+   fn:'Shares 3 notes with Imaj7, so it works as a softer I — or as a step down to vi.',
+   use:['Imaj7 → iiim7 → vim7 → iim7','{0:0}maj7 → {2:4}m7 → {5:9}m7 → {1:2}m7'],
+   sc:[['Phrygian','The key’s scale from {2:4}. Its ♭2 ({3:5}) is dark — don’t sit on it.'],
+       ['Minor Pentatonic','Leaves out the ♭2 — the easy, clash-free choice.']]},
+  {p:4,c:'sec',lv:2,d:2,s:4,rn:'iiiø7 (iiim7♭5)',sh:'iiiø7',ex:'m7♭5',t:'1 ♭3 ♭5 ♭7',x:'(11)',role:'ii of ii — the ii of a minor ii–V into ii',
+   fn:'The ii of a minor ii–V into ii: iiiø7 → VI7 → iim7. Its ♭5 ({6:10}) is the only note outside the key.',
+   use:['iiiø7 → VI7 → iim7','{2:4}m7♭5 → {5:9}7 → {1:2}m7'],
+   sc:[['Locrian','Its notes are {1:2} natural minor — the key of the ii you’re heading to.'],
+       ['Locrian ♮2','A ♮9 ({3:6}) instead of the ♭9 — smoother, modern jazz.']]},
+  {p:4,c:'sec',lv:1,d:2,s:4,rn:'III7',sh:'III7',ex:'7',t:'1 3 5 ♭7',x:'(♭9 ♭13)',role:'V7 of vi',
+   fn:'V7 of vi. Its 3rd ({4:8}) sits a half step under {5:9} — the sound of a song turning to the relative minor.',
+   use:['I → III7 → vim','{0:0} → {2:4}7 → {5:9}m'],
+   sc:[['Phrygian Dominant','= {5:9} harmonic minor, started from {2:4}. Its ♭9 and ♭13 are notes of the home key, so it sounds ‘inside’.'],
+       ['Altered','Jazz tension: keeps 1, 3, ♭7 and bends everything else.']]},
+  {p:4,c:'sl',lv:2,d:0,s:0,rn:'I/3',sh:'I/3',ex:'/{2:4}',t:'1 3 5',x:'',role:'I with its 3rd in the bass',
+   fn:'The home chord with its 3rd ({2:4}) in the bass — the bass walks up toward IV.',
+   use:['I → I/3 → IV','{0:0} → {0:0}/{2:4} → {3:5}'],
+   sc:[['Ionian','Same as over I — the bass note is just a step in the line.'],['Major Pentatonic','Safe and singable.']]},
+  // 4
+  {p:5,c:'dia',lv:1,d:3,s:5,rn:'IV · IVmaj7',sh:'IV',ex:'maj7',t:'1 3 5 7',x:'(9 13)',role:'Subdominant — the move away from home',
+   fn:'The move away from home. The second most important chord in the key.',
+   use:['I → IV → V → I','{0:0} → {3:5} → {4:7} → {0:0}'],
+   sc:[['Lydian','The key’s scale from {3:5}. Its ♯4 ({6:11}) is the key’s own 7th, so Lydian is the inside sound here.'],
+       ['Major Pentatonic','Safe and singable on the chord.'],
+       ['Major Pentatonic','Rule ②: over a maj7 chord that takes a ♯11, play the major pentatonic from its 2nd → 9 3 ♯11 13 7. All colour tones: instant Lydian. Here {4:7} over {3:5}.',[4,7]]]},
+  {p:5,c:'mi',lv:1,d:3,s:5,rn:'iv · ivm6 · ivm7',sh:'iv',ex:'m',t:'1 ♭3 5',x:'(6)',role:'Borrowed minor iv',
+   fn:'The most-used borrowed chord. Its ♭3 ({5:8}) melts down to {4:7}, the 5th of I — the bittersweet IV → iv → I.',
+   use:['I → IV → iv → I','{0:0} → {3:5} → {3:5}m → {0:0}'],
+   sc:[['Dorian','Minor with a ♮6 ({1:2}) — a note from the home key, so it keeps one foot in it.'],
+       ['Melodic Minor','Adds a ♮7 ({2:4}) — the 3rd of I — leading straight back home. Great on ivm6.'],
+       ['Minor Pentatonic','Simple and safe.']]},
+  {p:5,c:'mi',lv:2,d:3,s:5,rn:'IV7',sh:'IV7',ex:'7',t:'1 3 5 ♭7',x:'(9 13)',role:'The blues IV7',
+   fn:'The blues IV. Its ♭7 ({2:3}) is the ♭3 of the key — that’s what makes it bluesy.',
+   use:['12-bar: I7 → IV7 → I7 → V7','{0:0}7 → {3:5}7 → {0:0}7 → {4:7}7'],
+   sc:[['Mixolydian','Its own dominant scale — but then you change scale with every chord.'],
+       ['Minor Pentatonic / Blues','Rule ③: over any dominant 7, play the minor pentatonic from its 5th → 5 ♭7 1 9 11. Over {3:5}7 that is {0:0} minor pent — the tonic blues box covers the whole 12-bar.',[0,0]]]},
+  // ♯4
+  {p:6,c:'dim',lv:2,d:3,s:6,rn:'♯iv°7',sh:'♯iv°7',ex:'°7',t:DIM,x:'',role:'Passing °7 into V',
+   fn:'Passing chord a half step below V — walks IV up to V (or to I/5). It is {1:2}7♭9 (V7/V) without its root.',
+   use:['IV → ♯iv°7 → I/5','{3:5} → {3:6}°7 → {0:0}/{4:7}'], sc:dimScales(4,7)},
+  {p:6,c:'sec',lv:2,d:3,s:6,rn:'♯ivø7 (♯ivm7♭5)',sh:'♯ivø7',ex:'m7♭5',t:'1 ♭3 ♭5 ♭7',x:'(11)',role:'ii of iii — the ii of a minor ii–V into iii',
+   fn:'The ii of a minor ii–V into iii: ♯ivø7 → VII7 → iiim7. Its root ({3:6}) is the only note outside the key.',
+   use:['♯ivø7 → VII7 → iiim7','{3:6}m7♭5 → {6:11}7 → {2:4}m7'],
+   sc:[['Locrian','Its notes are {2:4} natural minor — the key of the iii you’re heading to.'],
+       ['Locrian ♮2','A ♮9 ({4:8}) instead of the ♭9 — smoother, modern jazz.']]},
+  // 5
+  {p:7,c:'dia',lv:1,d:4,s:7,rn:'V · V7 · V9 · V13',sh:'V7',ex:'7',t:'1 3 5 ♭7',x:'(9 13)',role:'Dominant — pulls home to I',
+   fn:'The dominant. Its 3rd ({6:11}) and ♭7 ({3:5}) form a tritone that resolves into I — the engine of the key.',
+   use:['iim7 → V7 → Imaj7','{1:2}m7 → {4:7}7 → {0:0}maj7'],
+   sc:[['Mixolydian','The key’s scale from {4:7}. Its 4th ({0:0}) is the avoid note — pass through it, or resolve to it.'],
+       ['Major Pentatonic','No 4th and no ♭7 — bright and clean.'],
+       ['Minor Pentatonic','Rule ③: over any dominant 7, play the minor pentatonic from its 5th → 5 ♭7 1 9 11. Over {4:7}7 that is {1:2} minor pent — the ii chord’s box — so one shape covers the whole ii–V.',[1,2]]]},
+  {p:7,c:'dia',lv:2,d:4,s:7,rn:'V7sus4 · V9sus4',sh:'V7sus4',ex:'7sus4',t:'1 4 5 ♭7',x:'(9)',role:'Suspended dominant',
+   fn:'The 4th replaces the 3rd: a floating dominant. Resolves to V7, or straight to I.',
+   use:['V7sus4 → V7 → I','{4:7}7sus4 → {4:7}7 → {0:0}'],
+   sc:[['Mixolydian','Inside — and the 4th is now a chord tone, so there’s no avoid note.'],
+       ['Major Pentatonic','Rule ④: over any 7sus4, play the major pentatonic from its ♭7 → ♭7 1 9 4 5. Every note is in a 9sus4 chord and there’s no 3rd to spoil the sus. Here {3:5} over {4:7}.',[3,5]]]},
+  {p:7,c:'mi',lv:2,d:4,s:7,rn:'V7♭9 · V7♭9♭13',sh:'V7♭9',ex:'7♭9',t:'1 3 5 ♭7 ♭9',x:'(♭13)',role:'Minor-pull dominant (from harmonic minor)',
+   fn:'Borrowed from harmonic minor. The ♭9 ({5:8}) leans down onto {4:7}, the 5th of I — a darker, stronger V.',
+   use:['iiø7 → V7♭9 → I','{1:2}m7♭5 → {4:7}7♭9 → {0:0}'],
+   sc:[['Phrygian Dominant','= {0:0} harmonic minor, started from {4:7}. The key’s scale except the ♭9 and ♭13 — the parallel-minor colours.'],
+       ['Half–Whole Diminished','For V13♭9: it has the ♭9 and the ♮13. Symmetric — repeats every 3 frets.']]},
+  {p:7,c:'mi',lv:2,d:4,s:7,rn:'V7alt',sh:'V7alt',ex:'7alt',t:'1 3 ♭7',x:'+ ♭9 ♯9 ♭5 ♯5',role:'Altered dominant — maximum tension',
+   fn:'Every tension at once: ♭9 ♯9 ♭5 ♯5. The strongest pull into I — jazz’s favourite V.',
+   use:['iim7 → V7alt → Imaj7','{1:2}m7 → {4:7}7alt → {0:0}maj7'],
+   sc:[['Altered','= {5:8} melodic minor, started from {4:7}. Keeps 1, 3, ♭7 and alters everything else.'],
+       ['Minor Pentatonic','Rule ⑤: over any 7alt, play the minor pentatonic from its ♯9 (3 frets above the root) → ♯9 ♭5 ♭13 ♭7 ♭9. Four altered tensions from a familiar box. Here {6:10} over {4:7}7.',[6,10]]]},
+  {p:7,c:'sec',lv:2,d:4,s:7,rn:'vm7',sh:'vm7',ex:'m7',t:'1 ♭3 5 ♭7',x:'(9 11)',role:'ii of IV — the ii of a ii–V into IV',
+   fn:'The ii of a ii–V into IV: vm7 → I7 → IV. Its ♭3 ({6:10}) is borrowed — the same note I7 is about to use.',
+   use:['vm7 → I7 → IVmaj7','{4:7}m7 → {0:0}7 → {3:5}maj7'],
+   sc:[['Dorian','Its notes are {3:5} major — the key you’re about to visit.'],
+       ['Minor Pentatonic','Clash-free, and the same box fits the I7 that follows.']]},
+  {p:7,c:'sl',lv:2,d:3,s:5,rn:'IV/5',sh:'IV/5',ex:'/{4:7}',t:'1 3 5',x:'',role:'Soft gospel V (IV over the 5th)',
+   fn:'IV over the 5th in the bass = {4:7}9sus4: a gentle gospel / pop V that resolves to I without a leading tone.',
+   use:['IV/5 → I','{3:5}/{4:7} → {0:0}'],
+   sc:[['Major Pentatonic','Rule ④ in disguise: it’s really {4:7}9sus4, and over any 7sus4 you play the major pent from its ♭7 — which is {3:5}.'],
+       ['Mixolydian','Thinking of it as {4:7}9sus4. The 3rd ({6:11}) only passes.',[4,7]]]},
+  // ♭6
+  {p:8,c:'mi',lv:1,d:5,s:8,rn:'♭VI · ♭VImaj7',sh:'♭VI',ex:'',t:'1 3 5',x:'(7)',role:'Borrowed ♭VI — cinematic lift',
+   fn:'Borrowed from {0:0} minor. Epic and cinematic — often ♭VI → ♭VII → I.',
+   use:['♭VI → ♭VII → I','{5:8} → {6:10} → {0:0}'],
+   sc:[['Lydian','Same notes as {0:0} natural minor — the scale it was borrowed from. Bright and wide.'],
+       ['Minor Pentatonic','Rule ①, from the other side: the minor pentatonic from a major chord’s 3rd = the major pentatonic from its 5th → 3 5 6 7 9. Over {5:8} that is {0:0} minor pent, so one box carries ♭VI → ♭VII → I.',[0,0]]]},
+  {p:8,c:'sub',lv:2,d:5,s:8,rn:'♭VI7',sh:'♭VI7',ex:'7',t:'1 3 5 ♭7',x:'(9 ♯11)',role:'Tritone sub for II7',
+   fn:'Tritone sub for II7 (V7/V) — slides down a half step to V. Also goes straight home: the gospel ♭VI7 → I.',
+   use:['I → ♭VI7 → V7 → I','{0:0} → {5:8}7 → {4:7}7 → {0:0}'],
+   sc:[['Lydian Dominant','Same 7 notes as {1:2} Altered — the chord it replaces. Its ♯11 is {1:2}, a note of the home key.'],
+       ['Mixolydian','The plain rock / blues sound. Its 4th ({1:1}) is the avoid note.']]},
+  {p:8,c:'dim',lv:2,d:4,s:8,rn:'♯v°7',sh:'♯v°7',ex:'°7',t:DIM,x:'',role:'Passing °7 into vi',
+   fn:'Passing chord a half step below vi — the V → ♯v°7 → vi move. It is {2:4}7♭9 (V7/vi) without its root.',
+   use:['V → ♯v°7 → vim','{4:7} → {4:8}°7 → {5:9}m'], sc:dimScales(5,9)},
+  // 6
+  {p:9,c:'dia',lv:1,d:5,s:9,rn:'vi · vim7',sh:'vi',ex:'m7',t:'1 ♭3 5 ♭7',x:'(9 11)',role:'Relative minor',
+   fn:'The relative minor — same notes as I, minor mood. The third chord of pop’s favourite four: I → V → vi → IV.',
+   use:['I → V → vi → IV','{0:0} → {4:7} → {5:9}m → {3:5}'],
+   sc:[['Aeolian','The key’s scale from {5:9} — natural minor.'],
+       ['Minor Pentatonic / Blues','Same 5 notes as {0:0} major pentatonic, so a box you already know works.'],
+       ['Dorian','Raises the 6th to {3:6} — brighter, a jazz / fusion colour.']]},
+  {p:9,c:'sec',lv:1,d:5,s:9,rn:'VI7',sh:'VI7',ex:'7',t:'1 3 5 ♭7',x:'(♭9 ♭13)',role:'V7 of ii',
+   fn:'V7 of ii. Its 3rd ({0:1}) leads up a half step into {1:2}. Everywhere in the I → VI7 → ii → V turnaround.',
+   use:['Imaj7 → VI7 → iim7 → V7','{0:0}maj7 → {5:9}7 → {1:2}m7 → {4:7}7'],
+   sc:[['Phrygian Dominant','= {1:2} harmonic minor (the key of the target ii), started from {5:9}.'],
+       ['Mixolydian ♭13','= {1:2} melodic minor. Smoother: ♮9 instead of ♭9.'],
+       ['Altered','Maximum tension — every note but 1, 3, ♭7 bent.']]},
+  // ♭7
+  {p:10,c:'mi',lv:1,d:6,s:10,rn:'♭VII',sh:'♭VII',ex:'',t:'1 3 5',x:'',role:'Borrowed ♭VII — the rock chord',
+   fn:'Borrowed from Mixolydian / minor. The rock chord: ♭VII → I gets home without the leading tone.',
+   use:['♭VII → IV → I','{6:10} → {3:5} → {0:0}'],
+   sc:[['Lydian','Same notes as {0:0} Mixolydian — the mode this chord comes from.'],
+       ['Major Pentatonic','Safe on the chord itself.'],
+       ['Minor Pentatonic','Rule ⑥: over any major chord, play the minor pentatonic from its 2nd → 9 4 5 6 1. No 3rd, so nothing clashes: an open sus sound. Over {6:10} that is {0:0} minor pent — why rock players never leave the box.',[0,0]]]},
+  {p:10,c:'mi',lv:2,d:6,s:10,rn:'♭VII7',sh:'♭VII7',ex:'7',t:'1 3 5 ♭7',x:'(9 13)',role:'Backdoor dominant',
+   fn:'The ‘backdoor’ dominant: resolves UP a whole step to I — softer than V7. Usually comes after iv.',
+   use:['ivm7 → ♭VII7 → Imaj7','{3:5}m7 → {6:10}7 → {0:0}maj7'],
+   sc:[['Mixolydian','Same notes as {0:0} natural minor — flows straight out of the ivm7 before it.'],
+       ['Lydian Dominant','Raises the 4th to {2:4} — the 3rd of I — previewing the home chord.']]},
+  // 7
+  {p:11,c:'dia',lv:1,d:6,s:11,rn:'viiø7 (viim7♭5)',sh:'viiø7',ex:'m7♭5',t:'1 ♭3 ♭5 ♭7',x:'',role:'Leading-tone chord (ii of vi)',
+   fn:'Acts like {4:7}9 without its root, so it leads to I. Also the ii of vi: viiø7 → III7 → vi.',
+   use:['viiø7 → III7 → vim','{6:11}m7♭5 → {2:4}7 → {5:9}m'],
+   sc:[['Locrian','The key’s scale from {6:11}.'],
+       ['Locrian ♮2','A ♮9 ({0:1}) instead of the ♭9 — smoother, modern jazz.']]},
+  {p:11,c:'dim',lv:2,d:6,s:11,rn:'vii°7',sh:'vii°7',ex:'°7',t:DIM,x:'',role:'Leading-tone °7 into I',
+   fn:'Borrowed from harmonic minor. It is {4:7}7♭9 without its root — leads up a half step into I.',
+   use:['IV → vii°7 → I','{3:5} → {6:11}°7 → {0:0}'], sc:dimScales(0,0)},
+  {p:11,c:'sec',lv:2,d:6,s:11,rn:'VII7',sh:'VII7',ex:'7',t:'1 3 5 ♭7',x:'(♭9 ♭13)',role:'V7 of iii',
+   fn:'V7 of iii. Its 3rd ({1:3}) leads up a half step into {2:4}.',
+   use:['♯ivø7 → VII7 → iiim7','{3:6}m7♭5 → {6:11}7 → {2:4}m7'],
+   sc:[['Phrygian Dominant','= {2:4} harmonic minor — the key of the target iii.'],
+       ['Altered','Maximum tension into iii.']]},
+  {p:11,c:'sl',lv:2,d:4,s:7,rn:'V/7',sh:'V/7',ex:'/{6:11}',t:'1 3 5',x:'',role:'V with its 3rd in the bass',
+   fn:'V with its 3rd ({6:11}) in the bass, so the bass walks straight down the scale: I → V/7 → vi.',
+   use:['I → V/7 → vim','{0:0} → {4:7}/{6:11} → {5:9}m'],
+   sc:[['Mixolydian','Same as over V — solo over the chord, not the bass.'],['Major Pentatonic','Clean and safe.']]},
+  ]
+};
+
+const MINOR = {
+  title:'minor', diatonic:[0,2,3,5,7,8,10],
+  pos:[['1','Tonic',[0]],['♭2','Flat two',[1]],['2','Supertonic',[1]],['♭3','Relative major',[2]],['3','Major third',[2]],['4','Subdominant',[3]],
+       ['♯4 / ♭5','Tritone',[3,4]],['5','Dominant',[4]],['♭6','Submediant',[5]],['6','Major sixth',[5]],['♭7','Subtonic',[6]],['7','Leading tone',[6]]],
+  cats:{
+    dia:['Diatonic (natural minor)', 'The chords built only from the key’s natural minor scale.'],
+    mi:['Borrowed', 'From harmonic minor (V7, vii°7), melodic minor / Dorian (IV, iim7, im6) or Phrygian (♭II). Minor keys borrow constantly.'],
+    sec:['Secondary dominants', 'A dominant 7 aimed at a chord other than i (“V7 of x”).'],
+    sub:['Tritone substitute', 'A dominant 7 six frets from the V7 it replaces; the bass slides down a half step.'],
+    dim:['Diminished', 'A °7 a half step below the chord it leads to. Really a 7♭9 with no root.'],
+    sl:['Slash chords', 'A chord over a different bass note, usually part of a walking bass line. Solo over the upper chord.'],
+  },
+  pentEx:['{6:10} major pent over {2:3}maj7','{6:10} major pent over {5:8}maj7','{1:2} minor pent over {4:7}7','{3:5} major pent over {4:7}7sus4','{6:10} minor pent over {4:7}7alt','{0:0} minor pent over {6:10}'],
+  rules:[
+    ['Why minor keys borrow', 'Natural minor’s v has no leading tone, so it doesn’t pull home. Raise the 7th ({6:11}) and you get V7 and vii°7 — that’s why minor songs mix natural and harmonic minor.'],
+    ['The minor ii–V–i', 'iiø7 → V7 → im: Locrian → Phrygian Dominant → Aeolian. The scale changes by one note ({6:10} → {6:11} → {6:10}) — that note is the leading tone.'],
+    ['Aeolian or Dorian?', 'If the song has a IV major or iim7, play Dorian (♮6 = {5:9}). If it has ♭VI, play Aeolian (♭6 = {5:8}). Minor pentatonic works for both — it has no 6th.'],
+    ['The relative major', '{2:3} major has the same notes as {0:0} minor. ivm7 → ♭VII7 → ♭IIImaj7 is a ii–V–I in {2:3} — same shapes, new home.'],
+    ['A °7 is a 7♭9 with no root', '{6:11}°7 is {4:7}7♭9 without the {4:7}. Every °7 a half step below a chord works as that chord’s dominant.'],
+    ['The tonic box', '{0:0} minor pentatonic fits i, iv, v, ♭III (rule: same notes as {2:3} major pent), ♭VI (rule ①), ♭VII (rule ⑥) and IV7 (rule ③). Change only for V7.'],
+  ],
+  ch:[
+  // 1
+  {p:0,c:'dia',lv:1,d:0,s:0,rn:'i · im7 · im9',sh:'i',ex:'m7',t:'1 ♭3 5 ♭7',x:'(9 11)',role:'Home — the minor tonic',
+   fn:'Home. The resting point of the key — dark and stable.',
+   use:['im7 → ivm7 → V7 → im7','{0:0}m7 → {3:5}m7 → {4:7}7 → {0:0}m7'],
+   sc:[['Aeolian (natural minor)','The key’s own scale. Its ♭6 ({5:8}) is dark — lean on it for sadness, pass through it otherwise.'],
+       ['Minor Pentatonic / Blues','The guitar default — no avoid notes. The ♭5 ({4:6}) is the blue note.'],
+       ['Dorian','Raises the 6th to {5:9} — brighter: the soul, funk and Santana minor. Use it when the song has a IV major.']]},
+  {p:0,c:'mi',lv:2,d:0,s:0,rn:'im(maj7) · im6',sh:'im6',ex:'m6',t:'1 ♭3 5 6',x:'(9)',role:'Melodic-minor tonic / the line cliché',
+   fn:'Melodic-minor colour on the home chord. The famous line cliché: one voice falls 1 → 7 → ♭7 → 6 while the chord holds.',
+   use:['im → im(maj7) → im7 → im6','{0:0}m → {0:0}m(maj7) → {0:0}m7 → {0:0}m6'],
+   sc:[['Melodic Minor','Minor with a ♮6 ({5:9}) and ♮7 ({6:11}) — exactly the notes the line cliché moves through.'],
+       ['Dorian','On im6: the same 6th, with the ♭7 — the jazz-minor tonic.']]},
+  {p:0,c:'sec',lv:2,d:0,s:0,rn:'I7',sh:'I7',ex:'7',t:'1 3 5 ♭7',x:'(♭9 ♭13)',role:'V7 of iv',
+   fn:'V7 of iv. Raising the 3rd to {2:4} turns home into a dominant that falls onto iv.',
+   use:['im → I7 → ivm','{0:0}m → {0:0}7 → {3:5}m'],
+   sc:[['Phrygian Dominant','= {3:5} harmonic minor — the scale of the chord you’re heading to.'],
+       ['Mixolydian ♭13','= {3:5} melodic minor. Keeps the ♮9 ({1:2}) of the home key — smoother.']]},
+  // ♭2
+  {p:1,c:'mi',lv:2,d:1,s:1,rn:'♭II · ♭IImaj7',sh:'♭II',ex:'maj7',t:'1 3 5 7',x:'(♯11)',role:'Phrygian ♭II (Neapolitan)',
+   fn:'Borrowed from Phrygian: the dark half step above home — flamenco, metal, film scores. Classically (as the Neapolitan) it moves to V.',
+   use:['im → ♭IImaj7 → im','{0:0}m → {1:1}maj7 → {0:0}m'],
+   sc:[['Lydian','Same notes as {0:0} Phrygian — the mode this chord comes from.'],
+       ['Major Pentatonic','Safe on the chord itself.']]},
+  {p:1,c:'sub',lv:2,d:1,s:1,rn:'♭II7',sh:'♭II7',ex:'7',t:'1 3 5 ♭7',x:'(9 ♯11)',role:'Tritone sub for V7',
+   fn:'Tritone sub for V7: it shares the 3rd and ♭7 of {4:7}7, but its bass slides down a half step into i.',
+   use:['iiø7 → ♭II7 → im','{1:2}m7♭5 → {1:1}7 → {0:0}m'],
+   sc:[['Lydian Dominant','Same 7 notes as {4:7} Altered — it sounds like the V7 it replaces, with extra tension.']]},
+  // 2
+  {p:2,c:'dia',lv:1,d:1,s:2,rn:'iiø7 (iim7♭5)',sh:'iiø7',ex:'m7♭5',t:'1 ♭3 ♭5 ♭7',x:'(11 ♭13)',role:'The ii of the minor ii–V',
+   fn:'The minor-key ii. Almost always heading for V7 — together they make the minor ii–V.',
+   use:['iiø7 → V7 → im','{1:2}m7♭5 → {4:7}7 → {0:0}m'],
+   sc:[['Locrian','The key’s own scale from {1:2}. Its ♭2 ({2:3}) is dark — pass through it.'],
+       ['Locrian ♮2','A ♮9 ({2:4}) instead of the ♭9 — smoother. = {3:5} melodic minor.']]},
+  {p:2,c:'mi',lv:2,d:1,s:2,rn:'iim7',sh:'iim7',ex:'m7',t:'1 ♭3 5 ♭7',x:'(11)',role:'Dorian ii — the minor vamp chord',
+   fn:'Borrowed from Dorian: the key’s raised 6th ({5:9}) becomes its 5th. Brighter ii — the classic im7 ⇄ iim7 vamp.',
+   use:['im7 → iim7 (vamp)','{0:0}m7 → {1:2}m7'],
+   sc:[['Minor Pentatonic','Every note is in {0:0} Dorian, so it fits the whole vamp — no avoid notes.'],
+       ['Phrygian','= {0:0} Dorian started from {1:2}. Its ♭2 ({2:3}) is the avoid note.']]},
+  {p:2,c:'sec',lv:2,d:1,s:2,rn:'II7',sh:'II7',ex:'7',t:'1 3 5 ♭7',x:'(9 13)',role:'V7 of V',
+   fn:'V7 of V. Its 3rd ({3:6}) leads up into {4:7} — a strong push toward the V7.',
+   use:['ivm → II7 → V7 → im','{3:5}m → {1:2}7 → {4:7}7 → {0:0}m'],
+   sc:[['Mixolydian','The notes of {4:7} major — the chord you’re heading to.'],
+       ['Altered','Maximum pull to V.']]},
+  // ♭3
+  {p:3,c:'dia',lv:1,d:2,s:3,rn:'♭III · ♭IIImaj7',sh:'♭III',ex:'maj7',t:'1 3 5 7',x:'(9)',role:'Relative major',
+   fn:'The relative major — same notes as i. Minor songs lean here for a lift; ivm7 → ♭VII7 → ♭IIImaj7 is a ii–V–I into it.',
+   use:['ivm7 → ♭VII7 → ♭IIImaj7','{3:5}m7 → {6:10}7 → {2:3}maj7'],
+   sc:[['Ionian','Its own major scale = {0:0} natural minor. Same notes, new home.'],
+       ['Minor Pentatonic','Rule: every minor pentatonic has the same 5 notes as the major pentatonic 3 frets up. So {0:0} minor pent = {2:3} major pent — the tonic box already fits.',[0,0]],
+       ['Lydian','Raises the 4th to {3:6} — brighter, but steps outside the key.']]},
+  {p:3,c:'sec',lv:2,d:2,s:3,rn:'♭III7',sh:'♭III7',ex:'7',t:'1 3 5 ♭7',x:'(9 13)',role:'V7 of ♭VI',
+   fn:'V7 of ♭VI. Adding the ♭7 ({1:1}) to the relative major points it at ♭VI.',
+   use:['♭III → ♭III7 → ♭VImaj7','{2:3} → {2:3}7 → {5:8}maj7'],
+   sc:[['Mixolydian','The notes of {5:8} major — the chord you’re heading to.']]},
+  // 3
+  {p:4,c:'dim',lv:2,d:2,s:4,rn:'♮iii°7',sh:'♮iii°7',ex:'°7',t:DIM,x:'',role:'Passing °7 into iv',
+   fn:'Passing chord a half step below iv — walks i up to iv. It is {0:0}7♭9 (V7/iv) without its root.',
+   use:['im → ♮iii°7 → ivm','{0:0}m → {2:4}°7 → {3:5}m'], sc:dimScales(3,5)},
+  // 4
+  {p:5,c:'dia',lv:1,d:3,s:5,rn:'iv · ivm7 · ivm9',sh:'iv',ex:'m7',t:'1 ♭3 5 ♭7',x:'(9 11)',role:'Minor subdominant',
+   fn:'The minor iv — the move away from home. Also the ii of the relative major: ivm7 → ♭VII7 → ♭III.',
+   use:['im → ivm → V7 → im','{0:0}m → {3:5}m → {4:7}7 → {0:0}m'],
+   sc:[['Dorian','The key’s own scale from {3:5} — inside, no avoid note.'],
+       ['Minor Pentatonic','Simple and safe.']]},
+  {p:5,c:'mi',lv:1,d:3,s:5,rn:'IV · IV7',sh:'IV',ex:'',t:'1 3 5',x:'(♭7)',role:'Dorian IV — the soulful minor move',
+   fn:'Borrowed from Dorian: the key’s raised 6th ({5:9}) becomes its 3rd. The bright, soulful minor move: i → IV.',
+   use:['im7 → IV7 (vamp)','{0:0}m7 → {3:5}7'],
+   sc:[['Mixolydian','= {0:0} Dorian — the mode the chord comes from. One scale covers the whole vamp.'],
+       ['Minor Pentatonic','Rule ③: over any dominant 7, play the minor pentatonic from its 5th → 5 ♭7 1 9 11. Over {3:5}7 that is {0:0} minor pent — the tonic box works over the whole vamp.',[0,0]]]},
+  // ♯4
+  {p:6,c:'dim',lv:2,d:3,s:6,rn:'♯iv°7',sh:'♯iv°7',ex:'°7',t:DIM,x:'',role:'Passing °7 into V',
+   fn:'Passing chord a half step below V — walks iv up to V. It is {1:2}7♭9 (V7/V) without its root.',
+   use:['ivm → ♯iv°7 → V7','{3:5}m → {3:6}°7 → {4:7}7'], sc:dimScales(4,7)},
+  // 5
+  {p:7,c:'mi',lv:1,d:4,s:7,rn:'V7 · V7♭9',sh:'V7',ex:'7',t:'1 3 5 ♭7',x:'(♭9 ♭13)',role:'Harmonic-minor V7 — pulls home',
+   fn:'Borrowed from harmonic minor: raising the key’s 7th ({6:11}) gives a real leading tone, so V pulls home. The standard minor-key V.',
+   use:['iiø7 → V7 → im','{1:2}m7♭5 → {4:7}7 → {0:0}m'],
+   sc:[['Phrygian Dominant','= {0:0} harmonic minor started from {4:7}: the key’s scale with the 7th raised to {6:11}. The inside sound.'],
+       ['Half–Whole Diminished','For V7♭9 with a ♮13 — symmetric, repeats every 3 frets.']]},
+  {p:7,c:'dia',lv:1,d:4,s:7,rn:'v · vm7',sh:'v',ex:'m7',t:'1 ♭3 5 ♭7',x:'(11)',role:'Natural-minor v — modal, no pull',
+   fn:'The natural-minor v — no leading tone, so it doesn’t pull home. The modal, rock and folk sound.',
+   use:['im → vm → ivm → im','{0:0}m → {4:7}m → {3:5}m → {0:0}m'],
+   sc:[['Phrygian','The key’s own scale from {4:7}. Its ♭2 ({5:8}) is dark — don’t sit on it.'],
+       ['Minor Pentatonic','Clash-free.']]},
+  {p:7,c:'mi',lv:2,d:4,s:7,rn:'V7alt',sh:'V7alt',ex:'7alt',t:'1 3 ♭7',x:'+ ♭9 ♯9 ♭5 ♯5',role:'Altered dominant — the jazz minor V',
+   fn:'Every tension at once — the jazz minor-key V. The strongest pull into i.',
+   use:['iiø7 → V7alt → im6','{1:2}m7♭5 → {4:7}7alt → {0:0}m6'],
+   sc:[['Altered','= {5:8} melodic minor, started from {4:7}. Keeps 1, 3, ♭7 and alters everything else.'],
+       ['Minor Pentatonic','Rule ⑤: over any 7alt, play the minor pentatonic from its ♯9 (3 frets above the root) → ♯9 ♭5 ♭13 ♭7 ♭9. Here {6:10} over {4:7}7.',[6,10]]]},
+  // ♭6
+  {p:8,c:'dia',lv:1,d:5,s:8,rn:'♭VI · ♭VImaj7',sh:'♭VI',ex:'maj7',t:'1 3 5 7',x:'(9 ♯11)',role:'Submediant — the big lift',
+   fn:'Warm and wide — the big lift in minor songs. Often ♭VI → ♭VII → i, or the Andalusian descent i → ♭VII → ♭VI → V.',
+   use:['im → ♭VII → ♭VI → V7','{0:0}m → {6:10} → {5:8} → {4:7}7'],
+   sc:[['Lydian','The key’s own scale from {5:8}. Its ♯4 ({1:2}) is in the key — no avoid note.'],
+       ['Minor Pentatonic','Rule ①, from the other side: the minor pentatonic from a major chord’s 3rd = the major pent from its 5th → 3 5 6 7 9. Over {5:8} that is {0:0} minor pent.',[0,0]]]},
+  {p:8,c:'sub',lv:2,d:5,s:8,rn:'♭VI7',sh:'♭VI7',ex:'7',t:'1 3 5 ♭7',x:'(9 ♯11)',role:'Tritone sub for II7 (augmented 6th → V)',
+   fn:'Tritone sub for II7 (V7/V) — slides down a half step onto V. The classical augmented-6th chord.',
+   use:['♭VI7 → V7 → im','{5:8}7 → {4:7}7 → {0:0}m'],
+   sc:[['Lydian Dominant','Same 7 notes as {1:2} Altered — the chord it replaces. Its ♯11 ({1:2}) is in the key.']]},
+  // 6
+  {p:9,c:'mi',lv:2,d:5,s:9,rn:'♮viø7',sh:'♮viø7',ex:'m7♭5',t:'1 ♭3 ♭5 ♭7',x:'(11)',role:'Line-cliché chord (= im6 over its 6th)',
+   fn:'Same notes as im6 with the 6th in the bass — a step in the descending line i → i/♭7 → ♮viø7 → ♭VImaj7.',
+   use:['im → im/♭7 → ♮viø7 → ♭VImaj7','{0:0}m → {0:0}m/{6:10} → {5:9}m7♭5 → {5:8}maj7'],
+   sc:[['Locrian ♮2','= {0:0} melodic minor — the im6 sound.'],
+       ['Locrian','= {0:0} Dorian — the same raised 6th, with the key’s ♭7.']]},
+  // ♭7
+  {p:10,c:'dia',lv:1,d:6,s:10,rn:'♭VII · ♭VII7',sh:'♭VII',ex:'',t:'1 3 5',x:'(♭7)',role:'Subtonic — the rock ♭VII',
+   fn:'The rock chord of minor keys (♭VII → i). As ♭VII7 it is V7 of the relative major.',
+   use:['im → ♭VI → ♭VII → im','{0:0}m → {5:8} → {6:10} → {0:0}m'],
+   sc:[['Mixolydian','The key’s own scale from {6:10}.'],
+       ['Minor Pentatonic','Rule ⑥: over any major chord, play the minor pentatonic from its 2nd → 9 4 5 6 1. No 3rd, so nothing clashes. Over {6:10} that is {0:0} minor pent.',[0,0]]]},
+  {p:10,c:'sl',lv:2,d:0,s:0,rn:'i/♭7',sh:'i/♭7',ex:'m/{6:10}',t:'1 ♭3 5',x:'',role:'Tonic over its ♭7 — descending bass line',
+   fn:'The home chord with its ♭7 in the bass — a step in the descending line i → i/♭7 → ♮viø7 → ♭VI.',
+   use:['im → im/♭7 → ♭VImaj7','{0:0}m → {0:0}m/{6:10} → {5:8}maj7'],
+   sc:[['Aeolian','Same as over i — the bass is just walking down.'],['Minor Pentatonic','Clash-free.']]},
+  // 7
+  {p:11,c:'mi',lv:1,d:6,s:11,rn:'vii°7',sh:'vii°7',ex:'°7',t:DIM,x:'',role:'Leading-tone °7 into i',
+   fn:'From harmonic minor: it is {4:7}7♭9 without its root. Every note is a half step from a note of i.',
+   use:['vii°7 → im','{6:11}°7 → {0:0}m'], sc:dimScales(0,0)},
+  {p:11,c:'sl',lv:2,d:4,s:7,rn:'V/7',sh:'V/7',ex:'/{6:11}',t:'1 3 5',x:'',role:'V with the leading tone in the bass',
+   fn:'V with its 3rd ({6:11}) — the leading tone — in the bass, so the bass climbs a half step into i.',
+   use:['im → V/7 → im','{0:0}m → {4:7}/{6:11} → {0:0}m'],
+   sc:[['Phrygian Dominant','Same as over V7 — solo over the chord, not the bass.']]},
+  ]
+};
+const MAPS = {major:MAJOR, minor:MINOR};
+
+const PENT = [
+  ['Any maj7 chord','Major pent from its 5th','5 6 7 9 3','No root and no clashing 4th — the 7 and 9 come for free: a maj9 sound. (Same notes as the minor pent from its 3rd.)'],
+  ['A maj7 that takes ♯11','Major pent from its 2nd','9 3 ♯11 13 7','Every note is a colour tone, including the ♯11: instant Lydian. Use where Lydian fits (IV, ♭VI, ♭VII) — not on a major-key I.'],
+  ['Any dominant 7','Minor pent from its 5th','5 ♭7 1 9 11','Chord tones plus the 9 and 11. Over V7 it is the ii chord’s box, so one shape covers the whole ii–V.'],
+  ['Any 7sus4','Major pent from its ♭7','♭7 1 9 4 5','Every note is in a 9sus4 chord, and there is no 3rd to spoil the sus.'],
+  ['Any 7alt','Minor pent from its ♯9','♯9 ♭5 ♭13 ♭7 ♭9','Four altered tensions from a box you know. The ♯9 is 3 frets above the root.'],
+  ['Any major chord','Minor pent from its 2nd','9 4 5 6 1','No 3rd, so nothing can clash — an open, sus sound.'],
+];
+
+/* ═════════════════════════ Extra context (detail panels) ═════════════════════════ */
+const SCALE_INFO = { // parent, sound, where you hear it, tip
+  'Ionian':['Mode 1 of the major scale','Bright, settled — “home”.','Everything: pop, folk, country, classical melody.','Over a major chord the 4th is a passing note — let it fall to the 3rd.'],
+  'Dorian':['Mode 2 of the major scale (minor with a ♮6)','Minor but hopeful — the ♮6 lifts it.','Funk, soul, Santana, modal jazz, Celtic folk.','Lean on the ♮6 against the minor 3rd: that interval is the Dorian sound.'],
+  'Phrygian':['Mode 3 of the major scale','Dark and Spanish — the ♭2 sits right above the root.','Flamenco, metal, film scores.','Use the ♭2 → 1 resolution; don’t hold the ♭2 over a plain minor chord.'],
+  'Lydian':['Mode 4 of the major scale','Bright, floating, dreamy — the ♯4 removes the major scale’s one clash.','Film scores, Satriani and Vai, jazz ballads.','Let the ♯4 ring over the root, or resolve it up to the 5th.'],
+  'Mixolydian':['Mode 5 of the major scale','Major with a bluesy ♭7.','Rock, blues, country, jam bands, Celtic.','Over a dominant chord the 4th is the avoid note — resolve it down to the 3rd.'],
+  'Aeolian':['Mode 6 of the major scale — natural minor','Sad, classic minor — the ♭6 is the tearjerker.','Rock, metal, pop ballads, folk.','The ♭6 falling to the 5th is the saddest move in the scale.'],
+  'Locrian':['Mode 7 of the major scale','Unstable — a diminished 5th above the root.','Jazz over m7♭5 chords; metal riffs.','Its ♭2 clashes with the root — Locrian ♮2 is often smoother.'],
+  'Locrian ♮2':['Mode 6 of melodic minor','Half-diminished, but smooth — the ♮9 softens it.','Modern jazz.','Target the ♮9 — it’s the note that sets it apart from Locrian.'],
+  'Melodic Minor':['Jazz melodic minor (same up and down)','Minor with a major 7th — sophisticated, a little noir.','Jazz, film noir, spy themes.','Its 7 → 1 leading tone makes even a minor chord want to resolve.'],
+  'Harmonic Minor':['Natural minor with the 7th raised','Exotic, classical — the 3-fret jump between ♭6 and 7.','Classical, neo-classical metal, Middle-Eastern colours.','Feature the ♭6 → 7 jump (an augmented 2nd): that is the sound.'],
+  'Harmonic Major':['Major with a ♭6','Major with a dark ♭6 shadow.','Classical, jazz colour.','The ♭6 → 5 pull gives a major chord a minor-key ache.'],
+  'Phrygian Dominant':['Mode 5 of harmonic minor','Spanish / Middle-Eastern dominant — ♭9 with a major 3rd.','Flamenco, klezmer, metal, minor ii–V–i in jazz.','The ♭9 → 1 and 3 → 4 moves resolve beautifully into a minor chord.'],
+  'Mixolydian ♭13':['Mode 5 of melodic minor','Dominant with a ♭13 — bittersweet.','Jazz, film.','Let the ♭13 fall a half step into the next chord.'],
+  'Lydian Dominant':['Mode 4 of melodic minor','Dominant with a ♯11 — bright tension.','Jazz, fusion, Brazilian music, tritone subs.','On a tritone sub, its ♯11 is the 3rd of the V7 it replaces.'],
+  'Altered':['Mode 7 of melodic minor (“Super Locrian”)','Maximum tension — every extension bent.','Bebop and modern jazz.','Resolve each altered note by a half step into the next chord.'],
+  'Whole Tone':['Six whole steps — symmetrical','Dreamy, floating, unresolved.','Debussy, Monk, film dream sequences.','Repeats every 2 frets: one shape, moved up a whole step.'],
+  'Half–Whole Diminished':['Symmetrical 8-note scale, half step first','Tense and slippery — ♭9, ♯9, ♯11 and a natural 13.','Jazz, over 13♭9 chords.','Repeats every 3 frets — learn one fingering and slide it.'],
+  'Whole–Half Diminished':['Symmetrical 8-note scale, whole step first','The spooky, suspended diminished sound.','Jazz, classical passing chords, metal.','Repeats every 3 frets.'],
+  'Diminished Arpeggio':['Four notes, each a minor 3rd apart','Pure diminished tension.','Wherever passing chords are.','Same shape every 3 frets; resolve any note up a half step.'],
+  'Major Pentatonic':['The major scale without its 4th and 7th','Open, sweet, singable — no half steps, so no clashes.','Country, pop, Southern rock, gospel.','Slide or bend the 2 up to the 3 — the country move.'],
+  'Minor Pentatonic':['Natural minor without its 2nd and ♭6','The guitar sound — bluesy, rocky, safe.','Blues, rock, everything.','Bend the 4th up to the 5th and the ♭7 up to the root.'],
+  'Minor Pentatonic / Blues':['Minor pentatonic plus the ♭5 blue note','Blues — gritty and vocal.','Blues, rock, jazz.','Pass through the ♭5 — sit on it only when you want the grit.'],
+};
+const CAT_TIPS = {
+  dia:'Diatonic chords move freely between each other. Root motion down a 5th (vi → ii → V → I) is the strongest pull; motion by step is the smoothest.',
+  mi:'A borrowed chord brings one or two notes from a parallel key. Play those notes in your line — they are what the listener hears as the colour change.',
+  sec:'A secondary dominant’s 3rd is the leading tone of its target: hit it and resolve it up a half step. Its ♭7 resolves down to the target’s 3rd.',
+  sub:'A tritone sub keeps the tritone (3rd and ♭7) of the V7 it replaces, so the voice leading is identical — only the bass changes, sliding down a half step.',
+  dim:'Passing °7 chords usually last a beat or two. Arpeggiate them, then step up a half step into a chord tone of the target.',
+  sl:'Slash chords are about the bass line. The bass note is a little melody of its own; the upper chord tells you what to play.',
+};
+const MORE = {
+  major:{
+    'I':['The tonic is the centre of gravity: songs end here, and every other chord is felt by its distance from it.','Imaj7 is the jazz / soul sound; plain I or I6 is rock, country and swing — a maj7 can sound too lush in rock.'],
+    'I7':['In blues, I7 is home — the ♭7 is a blue colour that never has to resolve.','Outside blues, I7 almost always means “IV is next”: listen for it at the end of a verse going into a chorus on IV.'],
+    '♯i°7':['A staple of swing, gospel, Beatles and Broadway: I → ♯i°7 → ii → V.','The bass climbs chromatically 1 → ♯1 → 2 — that rising line is the whole point.'],
+    'ii':['ii is the main predominant in jazz and much pop: it sets up V with root motion down a 5th.','ii–V–I is the most important progression in jazz — learn it in every key and every position.'],
+    'II7':['The major II is a 60s pop hallmark (Beatles, Beach Boys): I → II → IV or I → II7 → V.','It often goes to IV instead of V — then it is a borrowed Lydian colour, not a dominant.'],
+    '♭III':['Classic rock: I → ♭III → IV (Hendrix, Zeppelin, grunge).'],
+    'iii':['iii is the weakest diatonic chord. It acts as a stand-in for I (sharing 3 notes) or starts a circle: iii → vi → ii → V → I.'],
+    'III7':['A pop / soul staple: I → III7 → vi. Radiohead’s “Creep” uses the plain III major in the same spot.'],
+    'IV':['IV → I is the plagal cadence — the “Amen” at the end of hymns.','IV is the main predominant in rock, folk and blues.'],
+    'iv':['The minor iv is the most emotional borrowed chord — Beatles, Radiohead, countless ballads.','iv → I directly is the minor plagal cadence: the ♭6 sinks to the 5th while the root stays.'],
+    'V7':['V7 → I is the authentic cadence: the leading tone ({6:11}) rises a half step to the root; the ♭7 ({3:5}) falls a half step to the 3rd.','Stopping on V (a half cadence) makes a phrase sound like a question.'],
+    'V7sus4':['The modern jazz and gospel dominant (“Maiden Voyage”). Delaying the 3rd makes the arrival home feel softer.'],
+    'V7alt':['In jazz, any V7 that resolves can be played altered, even when the chart just says V7.'],
+    '♭VI':['♭VI → ♭VII → I is the “Mario cadence” — the epic rock / video-game ending.'],
+    'vi':['I → V → vi → IV and vi → IV → I → V cover a huge slice of pop.','vi can replace I: V → vi is the deceptive cadence.'],
+    'VI7':['I → VI7 → ii → V7 is the rhythm-changes turnaround — the backbone of swing and bebop.'],
+    '♭VII':['♭VII → I is the Mixolydian cadence (Beatles, Stones, AC/DC). ♭VII → IV → I is the “double plagal”.'],
+    '♭VII7':['The backdoor ii–V: ivm7 → ♭VII7 → I, all over jazz standards. ♭VII7 shares three notes with V7♭9.'],
+    'viiø7':['In classical harmony vii° is a dominant chord (V7 without its root). In jazz it is mostly the ii of vi.'],
+    '♭II7':['The tritone-sub cadence gives a chromatic bass: ii → ♭II → I.'],
+    'IV/5':['The gospel / soft-rock dominant (Elton John, Carole King). No leading tone, so the resolution is gentle.'],
+  },
+  minor:{
+    'i':['Minor keys are usually a blend: natural minor for most chords, harmonic minor for V7, Dorian when IV is major.'],
+    'V7':['V7 → i is the minor authentic cadence. Its leading tone ({6:11}) only exists because the 7th was raised — that note is the whole reason minor keys borrow.'],
+    'v':['v → i is a weak cadence — no leading tone. Modal rock and folk love it for exactly that reason.'],
+    '♭VI':['i → ♭VI → ♭III → ♭VII is the “epic pop” minor progression.','♭VI → V7 has the bass falling a half step — the Phrygian sound of minor keys.'],
+    '♭VII':['♭VII → i is the Aeolian cadence of rock and folk: no leading tone, just a whole step up.'],
+    'iv':['iv → i is the minor plagal cadence. iv → V7 → i is the most common minor cadence pattern.'],
+    'IV':['i → IV is the Dorian vamp: Santana, “Evil Ways”, a lot of funk.'],
+    'iiø7':['The minor ii–V–i (iiø7 → V7 → im) is the minor counterpart of ii–V–I — learn them as a pair.'],
+    'im6':['The line cliché (i → im(maj7) → im7 → im6) is all over spy themes, ballads and jazz standards.'],
+    '♭II':['As ♭II6 (first inversion) → V it is the classical Neapolitan sixth. As ♭II ⇄ i it is the Phrygian vamp of flamenco and metal.'],
+    'vii°7':['vii°7 and V7 are nearly the same chord — vii°7 is V7♭9 without its root, so they are interchangeable.'],
+    '♭III':['Moving to ♭III feels like the sun coming out — it is the relative major, the most natural key change from minor.'],
+  },
+};
+// progressions: [name, genre, numerals, notes, what's going on]
+const PROGS = {
+  major:{
+    cad:[
+      ['Authentic cadence','Every style','V7 → I','{4:7}7 → {0:0}','The strongest ending. The leading tone rises to the root, the ♭7 falls to the 3rd, and the root falls a 5th.'],
+      ['Plagal cadence (“Amen”)','Hymns, gospel, rock','IV → I','{3:5} → {0:0}','A softer ending with no leading tone. The root of IV stays as the 4th falling to the 3rd.'],
+      ['Minor plagal','Ballads, Beatles','iv → I','{3:5}m → {0:0}','The bittersweet ending: the ♭6 sinks to the 5th.'],
+      ['Half cadence','Every style','ii → V','{1:2}m7 → {4:7}7','The phrase stops on V — a question waiting for an answer.'],
+      ['Deceptive cadence','Pop, classical, film','V7 → vi','{4:7}7 → {5:9}m','Sets up home, then swerves to the relative minor. The leading tone still rises, but the bass steps up instead of falling.'],
+      ['Mixolydian cadence','Rock','♭VII → I','{6:10} → {0:0}','Home by a whole step, no leading tone — the rock ending.'],
+      ['Backdoor cadence','Jazz, soul','ivm7 → ♭VII7 → I','{3:5}m7 → {6:10}7 → {0:0}','Arrives home from below, borrowing from minor.'],
+      ['Tritone-sub cadence','Jazz, bossa','iim7 → ♭II7 → I','{1:2}m7 → {1:1}7 → {0:0}maj7','The bass falls chromatically 2 → ♭2 → 1.'],
+      ['Epic cadence','Rock, games, film','♭VI → ♭VII → I','{5:8} → {6:10} → {0:0}','Two borrowed chords climbing by whole steps into home.'],
+    ],
+    prog:[
+      ['Pop four-chord','Pop / rock','I → V → vi → IV','{0:0} → {4:7} → {5:9}m → {3:5}','The most-used progression in modern pop. Home, dominant, a sidestep to the relative minor, then the subdominant pulls back around.'],
+      ['50s / doo-wop','Doo-wop, ballads','I → vi → IV → V','{0:0} → {5:9}m → {3:5} → {4:7}','T → T(sub) → PD → D: the whole functional cycle in four chords.'],
+      ['ii–V–I','Jazz','iim7 → V7 → Imaj7','{1:2}m7 → {4:7}7 → {0:0}maj7','Root falls by 5ths twice. Guide tones: each 7th falls a half step to the next 3rd.'],
+      ['Turnaround','Jazz, swing','Imaj7 → VI7 → iim7 → V7','{0:0}maj7 → {5:9}7 → {1:2}m7 → {4:7}7','The I–vi–ii–V with vi made dominant — points everything back to I.'],
+      ['Circle of 5ths','Jazz, pop, baroque','iiim7 → vim7 → iim7 → V7 → Imaj7','{2:4}m7 → {5:9}m7 → {1:2}m7 → {4:7}7 → {0:0}maj7','Every root falls a 5th — the strongest motion, four times in a row.'],
+      ['Ragtime / dominant chain','Ragtime, swing, rhythm-changes bridge','III7 → VI7 → II7 → V7 → I','{2:4}7 → {5:9}7 → {1:2}7 → {4:7}7 → {0:0}','A chain of secondary dominants, each resolving down a 5th into the next.'],
+      ['12-bar blues','Blues, rock ’n’ roll','I7 → IV7 → I7 → V7 → IV7 → I7','{0:0}7 → {3:5}7 → {0:0}7 → {4:7}7 → {3:5}7 → {0:0}7','Bars: I I I I · IV IV I I · V IV I V. All dominant 7ths — the tonic blues box covers it (rule ③).'],
+      ['Mixolydian rock','Rock','I → ♭VII → IV → I','{0:0} → {6:10} → {3:5} → {0:0}','The double plagal: each chord is a 4th below the last.'],
+      ['Borrowed iv','Ballads, Beatles','I → IV → iv → I','{0:0} → {3:5} → {3:5}m → {0:0}','One note changes (the 3rd of IV drops) and the mood darkens.'],
+      ['Passing diminished','Swing, gospel','Imaj7 → ♯i°7 → iim7 → ♯ii°7 → iiim7','{0:0}maj7 → {0:1}°7 → {1:2}m7 → {1:3}°7 → {2:4}m7','The bass climbs chromatically; each °7 is the dominant of the chord above it.'],
+      ['Tritone turnaround','Bebop','Imaj7 → ♭III7 → iim7 → ♭II7 → Imaj7','{0:0}maj7 → {2:3}7 → {1:2}m7 → {1:1}7 → {0:0}maj7','The turnaround with both dominants tritone-subbed: the bass walks down chromatically.'],
+      ['Descending bass','Pop, folk, classical','I → V/7 → vi → IV','{0:0} → {4:7}/{6:11} → {5:9}m → {3:5}','The bass walks down the scale 1 → 7 → 6 → 4 under familiar chords.'],
+      ['Canon','Pachelbel, pop','I → V → vi → iii → IV → I → IV → V','{0:0} → {4:7} → {5:9}m → {2:4}m → {3:5} → {0:0} → {3:5} → {4:7}','Roots fall a 4th, rise a 2nd, repeatedly — a gentle descending sequence.'],
+    ],
+  },
+  minor:{
+    cad:[
+      ['Authentic cadence','Every style','V7 → i','{4:7}7 → {0:0}m','The leading tone ({6:11}) — borrowed from harmonic minor — rises into the root.'],
+      ['Minor plagal','Folk, ballads','iv → i','{3:5}m → {0:0}m','Soft and dark, no leading tone.'],
+      ['Aeolian cadence','Rock, folk','♭VII → i','{6:10} → {0:0}m','Up a whole step into home — the rock way to end in minor.'],
+      ['Phrygian half cadence','Classical, Spanish','iv → V','{3:5}m → {4:7}','With iv’s 3rd in the bass, the bass falls a half step ♭6 → 5 — the most “minor” half cadence.'],
+      ['Deceptive cadence','Classical, film','V7 → ♭VI','{4:7}7 → {5:8}','Sets up home, then lands on ♭VI — the leading tone still rises, the bass steps up a half step.'],
+      ['Picardy third','Classical, hymns','V7 → I','{4:7}7 → {0:0}','A minor piece that ends on a major chord — a sudden ray of light.'],
+      ['Andalusian cadence','Flamenco, rock, pop','im → ♭VII → ♭VI → V7','{0:0}m → {6:10} → {5:8} → {4:7}7','The bass walks down 1 → ♭7 → ♭6 → 5 and ends on a half cadence.'],
+    ],
+    prog:[
+      ['Minor ii–V–i','Jazz','iiø7 → V7 → im','{1:2}m7♭5 → {4:7}7 → {0:0}m','Locrian → Phrygian Dominant → Aeolian: one note changes at a time.'],
+      ['Epic minor pop','Pop, film','im → ♭VI → ♭III → ♭VII','{0:0}m → {5:8} → {2:3} → {6:10}','The minor-key rotation of the pop four-chord: the same four chords, starting on vi.'],
+      ['Aeolian rock','Rock, metal','im → ♭VI → ♭VII → im','{0:0}m → {5:8} → {6:10} → {0:0}m','Two borrowed-sounding steps up into home, no leading tone.'],
+      ['Folk minor','Folk, rock','im → ivm → vm → im','{0:0}m → {3:5}m → {4:7}m → {0:0}m','All natural minor — modal and old-sounding because v has no leading tone.'],
+      ['Classical minor','Classical, pop','im → ivm → V7 → im','{0:0}m → {3:5}m → {4:7}7 → {0:0}m','The same, with V7 borrowed from harmonic minor for a real cadence.'],
+      ['Dorian vamp','Funk, Latin rock','im7 → IV7','{0:0}m7 → {3:5}7','The raised 6th ({5:9}) is the 3rd of IV — one scale (Dorian) covers both.'],
+      ['Line cliché','Spy themes, ballads, jazz','im → im(maj7) → im7 → im6','{0:0}m → {0:0}m(maj7) → {0:0}m7 → {0:0}m6','The chord holds while one voice falls a half step at a time: 1 → 7 → ♭7 → 6.'],
+      ['Descending minor line','Ballads, rock','im → im/♭7 → ♮viø7 → ♭VImaj7','{0:0}m → {0:0}m/{6:10} → {5:9}m7♭5 → {5:8}maj7','The bass falls 1 → ♭7 → 6 → ♭6 under a mostly static harmony.'],
+      ['Circle in minor','Jazz standards, pop ballads','ivm7 → ♭VII7 → ♭IIImaj7 → ♭VImaj7 → iiø7 → V7 → im','{3:5}m7 → {6:10}7 → {2:3}maj7 → {5:8}maj7 → {1:2}m7♭5 → {4:7}7 → {0:0}m','Every root falls a 5th: a ii–V–I into the relative major, then a minor ii–V–i home.'],
+      ['Minor blues','Blues, jazz','im7 → ivm7 → im7 → ♭VI7 → V7 → im7','{0:0}m7 → {3:5}m7 → {0:0}m7 → {5:8}7 → {4:7}7 → {0:0}m7','Bars: i i i i · iv iv i i · ♭VI V i i. The ♭VI7 slides down a half step into V7.'],
+    ],
+  },
+};
+
+/* chord symbols → tones, for voice leading */
+const SUF = {'':'1 3 5','m':'1 ♭3 5','7':'1 3 5 ♭7','maj7':'1 3 5 7','m7':'1 ♭3 5 ♭7','m7♭5':'1 ♭3 ♭5 ♭7','°7':'1 ♭3 ♭5 ♭♭7',
+  '7sus4':'1 4 5 ♭7','m6':'1 ♭3 5 6','7♭9':'1 3 5 ♭7 ♭9','7alt':'1 3 ♭7 ♭9','m(maj7)':'1 ♭3 5 7','6':'1 3 5 6','9':'1 3 5 ♭7 9'};
+function parseSym(sym){
+  const m = sym.trim().match(/^([A-G])([♭♯]?)(.*?)(?:\/([A-G][♭♯]?))?$/); if (!m) return null;
+  const L = LET.indexOf(m[1]), p = (NAT[L] + (m[2]==='♯'?1:m[2]==='♭'?-1:0) + 12) % 12;
+  const tones = (SUF[m[3]] || '1 3 5').split(' ').map(tok).map(t => ({iv:t.iv, p:(p + t.semi) % 12, name:spellLP(L + t.step, p + t.semi)}));
+  return {sym:sym.trim(), root:p, tones, bass:m[4]};
+}
+const splitProg = s => fill(s).replace(/^[^:]*:\s*/, '').split(' → ').map(x => x.trim());
+function voiceLead(A, B){
+  return A.tones.map(a => {
+    let best = null;
+    B.tones.forEach(b => { const d = ((b.p - a.p) % 12 + 18) % 12 - 6; if (!best || Math.abs(d) < Math.abs(best.d) || (Math.abs(d) === Math.abs(best.d) && d < best.d)) best = {b, d}; });
+    return {a, b:best.b, d:best.d};
+  });
+}
+const MOVE = d => d === 0 ? 'stays — common tone' : `${d > 0 ? 'up' : 'down'} a ${Math.abs(d) === 1 ? 'half step' : Math.abs(d) === 2 ? 'whole step' : Math.abs(d) + '-fret leap'}`;
+const ROOTMOVE = ['Same root — just a colour change.',
+  'Root up a half step — a chromatic push (passing °7s, slides).',
+  'Root up a whole step — stepwise and smooth (IV → V, ♭VII → I).',
+  'Root up a minor 3rd — shares notes, a gentle lift.',
+  'Root up a major 3rd — a brighter shift (I → iii, I → III7).',
+  'Root up a 4th (= down a 5th) — the strongest move in tonal music: V → I, ii → V.',
+  'Root moves a tritone — the tritone-sub relationship.',
+  'Root up a 5th (= down a 4th) — plagal (IV → I), or moving away from home (I → V).',
+  'Root down a major 3rd — a cinematic drop (I → ♭VI).',
+  'Root down a minor 3rd — shares two notes, very smooth (I → vi).',
+  'Root down a whole step — stepwise (I → ♭VII, ♭VI ← ♭VII).',
+  'Root down a half step — the tritone-sub slide (♭II7 → I) or a chromatic descent.'];
+const rootMove = (A, B) => ROOTMOVE[((B.root - A.root) % 12 + 12) % 12];
+function vlHTML(A, B){
+  const rows = voiceLead(A, B);
+  return `<div class="vl">${rows.map(r => `<span class="n ${Math.abs(r.d)===1?'land':'tone'}">${esc(r.a.name)}<small>${esc(r.a.iv)}</small></span><span class="mv">→</span><span class="n ${Math.abs(r.d)===1?'land':'tone'}">${esc(r.b.name)}<small>${esc(r.b.iv)}</small></span><span class="mv ${Math.abs(r.d)<=1?'hs':''}">${MOVE(r.d)}</span>`).join('')}</div>`;
+}
+function canon(token, map){ // numeral in a progression → chord on the map
+  const t = token.replace(/^.*?:\s*/, '').trim();
+  return map.ch.find(c => c.sh === t) || map.ch.find(c => { const b = t.replace(/(maj9|maj7|m7♭5|m7|m6|m|7|6|9)$/, ''); return b && (c.sh === b || c.sh === b + '7'); });
+}
+
+/* ═════════════════════════ Analysis ═════════════════════════ */
+const chordName = ch => note(ch.d, ch.s) + fill(ch.ex);
+function chordInfo(ch){
+  const toks = ch.t.split(' ').map(tok);
+  const semis = toks.map(t => t.semi);
+  const guide = [];
+  const third = toks.find(t => t.step === 2 || (t.step === 3 && !toks.some(u => u.step === 2)));
+  const seventh = toks.find(t => t.step === 6) || toks.find(t => t.iv === '6');
+  if (third) guide.push(third); guide.push(seventh || toks[0]);
+  const isDom = semis.includes(4) && semis.includes(10);
+  return {toks, semis, guide, isDom, isDim: ch.t === DIM};
+}
+function noteOf(ch, t){ return note(ch.d + t.step, ch.s + t.semi); }
+const ACCS = {'-2':'♭♭','-1':'♭','0':'','1':'♯','2':'♯♯'};
+function ivLabel(info, step, semi){
+  const ct = info.toks.find(t => t.semi === semi); if (ct) return ct.iv;
+  const acc = ((semi - NAT[step]) % 12 + 18) % 12 - 6;
+  const num = {1:9, 3:11, 5:13}[step] || step + 1;
+  return (ACCS[acc] ?? '') + num;
+}
+function scaleNotes(ch, name, root){
+  const info = chordInfo(ch), base = baseName(name), f = SCALE[base];
+  if (!f) return null;
+  const [rd, rs] = root || [ch.d, ch.s];
+  const col = COL[base] || [];
+  return f.split(' ').map(tok).map(t => {
+    const nd = rd + t.step, ns = rs + t.semi;
+    const step = ((nd - ch.d) % 7 + 7) % 7, semi = ((ns - ch.s) % 12 + 12) % 12;
+    const isTone = info.semis.includes(semi);
+    const isGuide = info.guide.some(g => g.semi === semi);
+    let avoid = false;
+    if (!isTone && !info.isDim && ch.c !== 'dim') {
+      avoid = info.semis.some(c => ((semi - c + 12) % 12) === 1);
+      if (avoid && info.isDom && (semi === 1 || semi === 8)) avoid = false;
+    }
+    const colour = !isTone && !avoid && col.includes(t.semi);
+    return {name: note(nd, ns), iv: ivLabel(info, step, semi), semi, nd, ns, cls: isGuide ? 'land' : isTone ? 'tone' : avoid ? 'avoid' : colour ? 'col' : ''};
+  });
+}
+function upperTriads(ch){ // major/minor triads inside the first 7-note scale that add colour without avoid notes
+  const sc = ch.sc.find(s => (SCALE[baseName(s[0])] || '').split(' ').length === 7);
+  if (!sc || ch.c === 'dim' || ch.t === DIM) return [];
+  const ns = scaleNotes(ch, sc[0], sc[2]), info = chordInfo(ch), out = [];
+  for (let i = 0; i < 7; i++){
+    const tri = [ns[i], ns[(i+2)%7], ns[(i+4)%7]];
+    const a = (tri[1].semi - tri[0].semi + 12) % 12, b = (tri[2].semi - tri[1].semi + 12) % 12;
+    const q = a === 4 && b === 3 ? '' : a === 3 && b === 4 ? 'm' : null;
+    if (q === null || tri.some(n => n.cls === 'avoid') || tri.every(n => info.semis.includes(n.semi)) || tri[0].semi === 0) continue;
+    out.push({name: tri[0].name + q, ivs: tri.map(n => n.iv).join(' '), scale: baseName(sc[0]), ext: tri.filter(n => !info.semis.includes(n.semi)).length});
+  }
+  return out.sort((a, b) => b.ext - a.ext).slice(0, 4);
+}
+
+/* ═════════════════════════ Rendering ═════════════════════════ */
+const state = {tab:'major1', pc:0, theme:null};
+try { Object.assign(state, JSON.parse(localStorage.getItem('keymap')||'{}')); } catch(e){}
+const save = () => { try { localStorage.setItem('keymap', JSON.stringify(state)); } catch(e){} };
+const TABS = [['major1','Major','simple'],['major2','Major','full'],['minor1','Minor','simple'],['minor2','Minor','full'],['harmony','Harmony',''],['quiz','Quiz','']];
+const NUM = '①②③④⑤⑥';
+
+function cardHTML(ch, mode){
+  const info = chordInfo(ch), idx = MAPS[mode].ch.indexOf(ch);
+  const guideNotes = info.guide.map(g => `<b>${esc(noteOf(ch, g))}</b>`).join(' ');
+  const guideIv = info.guide.map(g => g.iv).join(' & ');
+  const why = info.isDim ? 'any chord tone, then step up a half step into the target'
+            : info.guide[0].step === 3 ? 'the sus sound — there is no 3rd'
+            : info.guide[1].step === 0 ? 'the 3rd says major or minor'
+            : 'the notes that spell out the chord';
+  return `<div class="card" data-open="ch" data-mode="${mode}" data-i="${idx}">
+    <div class="hd"><div class="rn">${esc(ch.rn)}</div><div class="tag">${esc(chordName(ch))}</div></div>
+    <div class="fn">${F(ch.fn)}</div>
+    <div class="iv mono">${esc(ch.t + (ch.x ? '  ' + ch.x : ''))} <b>= ${esc(info.toks.map(t => noteOf(ch, t)).join(' '))}</b></div>
+    <div class="land">Land on ${guideNotes} <span style="color:var(--muted)">(${esc(guideIv)}) — ${why}</span></div>
+    <div class="use"><span class="k">IN USE</span><span class="r">${esc(ch.use[0])}</span><span></span><span class="nt">${F(ch.use[1])}</span></div>
+    <div class="more">Tap for voice leading, upper triads & tips ›</div>
+  </div>`;
+}
+function scaleHTML(ch, sc, i, mode){
+  const [name, why, root] = sc;
+  const r = root ? note(root[0], root[1]) : note(ch.d, ch.s);
+  const notes = scaleNotes(ch, name, root);
+  let chips = '', hint = '';
+  if (notes){
+    chips = `<div class="notes">${notes.map(n => `<span class="n ${n.cls}">${esc(n.name)}<small>${esc(n.iv)}</small></span>`).join('')}</div>`;
+    const col = notes.filter(n => n.cls === 'col'), av = notes.filter(n => n.cls === 'avoid');
+    const bits = [];
+    if (col.length) bits.push(`Flavour: <i>${col.map(n => esc(n.name) + ' (' + esc(n.iv) + ')').join(', ')}</i> — the note${col.length>1?'s':''} that make${col.length>1?'':'s'} it sound like ${esc(baseName(name))}`);
+    if (av.length) bits.push(`Pass through ${av.map(n => esc(n.name) + ' (' + esc(n.iv) + ')').join(', ')} — a half step above a chord tone`);
+    if (bits.length) hint = `<div class="hint">${bits.join(' · ')}</div>`;
+  }
+  const whyHTML = F(why).replace(/^(Rule[^:]*:)/, '<b>$1</b>');
+  return `<div class="sc ${i===0?'first':''} ${root?'alt':''}"><span class="pill" data-open="sc" data-mode="${mode}" data-i="${MAPS[mode].ch.indexOf(ch)}" data-j="${ch.sc.indexOf(sc)}">${esc(r + ' ' + name)} ›</span>
+    <div class="why">${whyHTML}</div>${chips}${hint}</div>`;
+}
+function blockHTML(ch, idx, lvl, mode){
+  const scs = lvl === 1 ? ch.sc.slice(0, 2) : ch.sc;
+  return `<div class="block" id="ch${idx}" style="--c:var(--${ch.c})">${cardHTML(ch, mode)}
+    <div class="scales">${scs.map((s, i) => scaleHTML(ch, s, i, mode)).join('')}</div></div>`;
+}
+
+function renderMap(mode, lvl){
+  const M = MAPS[mode]; setKey(state.pc, mode);
+  const vis = M.ch.map((c, i) => [c, i]).filter(([c]) => c.lv <= lvl);
+  const used = new Set(vis.map(([c]) => c.c));
+  let h = `<h2>${esc(KEY.name)} <span style="color:var(--muted);font-weight:600;font-size:.6em">${lvl===1?'simple':'full'} map</span></h2>
+  <p class="lede">${lvl===1
+    ? 'The chords you’ll meet most in a ' + M.title + ' key, laid out up one string from the tonic — what each does, how it’s used, what to play over it and which notes to land on. Switch to the full map for jazz moves, passing chords and slash chords.'
+    : 'Everything you’re likely to meet in a ' + M.title + ' key — including secondary ii–Vs, tritone subs, passing diminished chords and slash chords — up one string from the tonic.'}</p>`;
+  h += `<div class="cats">${Object.entries(M.cats).filter(([k]) => used.has(k)).map(([k, [n, t]]) => `<div class="cat" style="--c:var(--${k})"><b>${esc(n)}</b><p>${F(t)}</p></div>`).join('')}</div>`;
+  // glance
+  h += `<div class="label">The key at a glance <span>— every chord here, by fret. Tap one to jump to it.</span></div><div class="glance">`;
+  M.pos.forEach(([lab, name, ds], p) => {
+    const here = vis.filter(([c]) => c.p === p);
+    const dia = M.diatonic.includes(p);
+    h += `<div class="gcell ${dia?'':'off'}"><h4>${esc(lab)} <small class="mono">fret ${p}</small></h4><div class="nm">${esc([...new Set(ds.map(d => note(d, p)))].join(' / '))}</div>
+      ${here.map(([c, i]) => `<button class="gchip" style="--c:var(--${c.c})" data-jump="ch${i}"><b>${esc(c.sh)}</b><span>${esc(chordName(c))}</span></button>`).join('')}</div>`;
+  });
+  h += `</div>`;
+  // legend
+  h += `<div class="label">How to read it</div><div class="legend" style="--c:var(--ink)">
+    <span><span class="n land">E<small>3</small></span> land here — 3rd & 7th of the chord</span>
+    <span><span class="n tone">G<small>5</small></span> other chord tone, safe</span>
+    <span><span class="n col">F♯<small>♯11</small></span> flavour note — what gives the scale its sound</span>
+    <span><span class="n avoid">F<small>4</small></span> pass through, don’t hold</span>
+    <span><span class="pill" style="--c:var(--muted);padding:1px 10px">solid = first choice · dashed = starts on another note (with the rule why)</span></span></div>`;
+  // map
+  h += `<div class="label">The map</div><div class="map">`;
+  M.pos.forEach(([lab, name, ds], p) => {
+    const here = vis.filter(([c]) => c.p === p);
+    const dia = M.diatonic.includes(p);
+    h += `<section class="pos"><div class="rail"><div class="fret ${dia?'dia':''}">${p}</div><div class="deg ${lab.length>3?'long':''}">${esc(lab)}</div>
+      <div class="nn">${esc([...new Set(ds.map(d => note(d, p)))].join(' / '))}</div><div class="pn">${esc(name)}</div><div class="fr mono">${p ? '+' + p + ' fret' + (p>1?'s':'') : 'root fret'}</div></div>`;
+    h += here.length ? `<div class="blocks">${here.map(([c, i]) => blockHTML(c, i, lvl, mode)).join('')}</div>`
+                     : `<div class="empty">${lvl===1 ? 'Nothing common here in the simple map' + (M.ch.some(c => c.p === p) ? ' — see the full map.' : '.') : 'Rarely used in this key.'}</div>`;
+    h += `</section>`;
+  });
+  h += `</div>`;
+  // pentatonic rules
+  h += `<div class="label">Pentatonic shortcuts <span>— they work on ANY chord of that type, in any key. Foundation: every minor pentatonic has the same 5 notes as the major pentatonic 3 frets up.</span></div><div class="grid">`;
+  PENT.forEach(([type, how, ivs, why], i) => {
+    h += `<div class="box"><h3><span class="num">${NUM[i]}</span>${esc(type)}</h3><div class="how">→ ${esc(how)}</div><div class="ivs mono">${esc(ivs)}</div><p>${esc(why)}</p><div class="eg">e.g. ${F(M.pentEx[i])}</div></div>`;
+  });
+  h += `</div><div class="label">Rules of thumb</div><div class="grid">`;
+  M.rules.forEach(([t, b]) => { h += `<div class="box"><h3>${esc(t)}</h3><p>${F(b)}</p></div>`; });
+  h += `</div>`;
+  return h;
+}
+
+/* ═════════════════════════ Quiz ═════════════════════════ */
+const Q = {mode:'major', lvl:1, rnd:false, right:0, total:0, streak:0, q:null};
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--){ const j = Math.random()*(i+1)|0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const pick = a => a[Math.random()*a.length|0];
+function opts(correct, pool){ const o = [...new Set(pool.filter(x => x && x !== correct))]; return shuffle([correct, ...shuffle(o).slice(0, 3)]); }
+
+function makeQ(){
+  const M = MAPS[Q.mode], pc = Q.rnd ? (Math.random()*12|0) : state.pc;
+  setKey(pc, Q.mode);
+  const pool = M.ch.filter(c => c.lv <= Q.lvl);
+  for (let tries = 0; tries < 50; tries++){
+    const ch = pick(pool), type = pick(['name','name','role','scale','land','gap','pent','pent']);
+    const nm = chordName(ch);
+    let q = null;
+    if (type === 'name') q = {k:'Numerals → chord', text:`In ${KEY.name}, what chord is ${ch.sh}?`, a:nm, o:opts(nm, pool.map(chordName))};
+    if (type === 'role') q = {k:'What does it do?', text:`In ${KEY.name}, what is ${nm} (${ch.sh}) usually doing?`, a:ch.role, o:opts(ch.role, pool.map(c => c.role))};
+    if (type === 'scale'){
+      const r = note(ch.d, ch.s), a = r + ' ' + baseName(ch.sc[0][0]);
+      const bad = Object.keys(SCALE).filter(s => !ch.sc.some(x => baseName(x[0]) === s) && !/Arpeggio|Blues/.test(s)).map(s => r + ' ' + s);
+      q = {k:'First-choice scale', text:`In ${KEY.name}, what’s the first-choice scale over ${nm} (${ch.sh})?`, a, o:opts(a, bad), sc:ch.sc[0]};
+    }
+    if (type === 'land' && ch.c !== 'dim' && ch.c !== 'sl'){
+      const info = chordInfo(ch); const a = info.guide.map(g => noteOf(ch, g)).join(' & ');
+      const T = s => note(ch.d + s[0], ch.s + s[1]);
+      const pairs = [[[0,0],[4,7]],[[1,2],[3,5]],[[0,0],[2,info.semis.includes(3)?3:4]],[[4,7],[1,2]],[[2,info.semis.includes(3)?4:3],[6,info.semis.includes(10)?11:10]]].map(([x,y]) => T(x) + ' & ' + T(y));
+      q = {k:'Target notes', text:`Over ${nm} (${ch.sh}), which two notes best spell out the chord when you land on them?`, a, o:opts(a, pairs)};
+    }
+    if (type === 'gap'){
+      const parts = fill(ch.use[1]).split(' → '), idx = parts.indexOf(nm);
+      if (idx >= 0 && parts.length > 2 && idx > 0){
+        const shown = parts.map((p, i) => i === idx ? '___' : p).join(' → ');
+        q = {k:'Fill the gap', text:`In ${KEY.name}, which chord completes ${shown}?`, a:nm, o:opts(nm, pool.map(chordName))};
+      }
+    }
+    if (type === 'pent'){
+      const alt = ch.sc.find(s => s[2] && /Pentatonic/.test(s[0]));
+      if (alt){
+        const a = note(alt[2][0], alt[2][1]) + ' ' + baseName(alt[0]);
+        const notes = scaleNotes(ch, alt[0], alt[2]).map(n => n.iv).join(' ');
+        const roots = [[0,0],[1,2],[2,4],[3,5],[4,7],[5,9],[6,10],[2,3],[5,8]].map(r => note(r[0], r[1]));
+        const bad = roots.flatMap(r => [r + ' Major Pentatonic', r + ' Minor Pentatonic']);
+        q = {k:'Pentatonic shortcut', text:`Which pentatonic over ${nm} gives you the sound ${notes}?`, a, o:opts(a, bad), sc:alt};
+      }
+    }
+    if (q){ q.ch = ch; q.pc = pc; return q; }
+  }
+}
+function renderQuiz(){
+  const q = Q.q;
+  setKey(q.pc, Q.mode);
+  const seg = (name, vals, cur) => `<span class="seg">${vals.map(([v, l]) => `<button data-q="${name}" data-v="${v}" class="${String(cur)===String(v)?'on':''}">${l}</button>`).join('')}</span>`;
+  let h = `<h2>Quiz</h2><p class="lede">Questions drawn from the maps. Answer, then read why — the card for that chord appears under the question.</p>
+    <div class="qset">${seg('mode', [['major','Major'],['minor','Minor']], Q.mode)}${seg('lvl', [[1,'Simple'],[2,'Full']], Q.lvl)}${seg('rnd', [[false,'My key'],[true,'Random keys']], Q.rnd)}
+    <span class="score">${Q.right} / ${Q.total}${Q.streak > 1 ? ' · streak ' + Q.streak : ''}</span></div>
+    <div class="qcard"><div class="qk">${esc(q.k)} · ${esc(KEY.name)}</div><div class="qq">${esc(q.text)}</div>
+    <div class="opts">${q.o.map(o => `<button data-ans="${esc(o)}" ${q.done?'disabled':''} class="${q.done ? (o===q.a?'right':o===q.pick?'wrong':'') : ''}">${esc(o)}</button>`).join('')}</div>`;
+  if (q.done){
+    h += `<div class="explain"><b>${q.pick === q.a ? 'Right.' : 'Not quite — it’s ' + esc(q.a) + '.'}</b>
+      <div class="block" style="--c:var(--${q.ch.c});grid-template-columns:1fr">${cardHTML(q.ch, Q.mode)}${q.sc ? `<div class="scales" style="margin:10px 0 0 22px">${scaleHTML(q.ch, q.sc, 0, Q.mode)}</div>` : ''}</div></div>
+      <button class="next" id="next">Next question →</button>`;
+  }
+  return h + `</div>`;
+}
+
+/* ═════════════════════════ Detail panels ═════════════════════════ */
+const sheet = document.getElementById('sheet');
+function keyFor(mode){ setKey(state.tab === 'quiz' && Q.q ? Q.q.pc : state.pc, mode); }
+function chainHTML(mode, rns, nts, hi){
+  const R = rns.replace(/^[^:]*:\s*/, '').split(' → '), N = splitProg(nts), M = MAPS[mode];
+  return `<div class="chain">${N.map((n, i) => { const c = canon(R[i] || '', M); return `${i ? '<span class="ar">→</span>' : ''}<span class="c" style="--c:var(--${c ? c.c : 'muted'});${i===hi?'outline:2px solid var(--c)':''}">${esc(n)}<small>${esc(R[i] || '')}</small></span>`; }).join('')}</div>`;
+}
+function stepsHTML(nts){
+  const N = splitProg(nts).map(parseSym);
+  let h = '';
+  for (let i = 0; i < N.length - 1; i++){
+    if (!N[i] || !N[i+1]) continue;
+    h += `<p><b>${esc(N[i].sym)} → ${esc(N[i+1].sym)}</b> — ${esc(rootMove(N[i], N[i+1]))}</p>${vlHTML(N[i], N[i+1])}`;
+  }
+  return h;
+}
+function progsWith(mode, ch){
+  const out = [];
+  ['cad','prog'].forEach(t => PROGS[mode][t].forEach((p, i) => { if (p[2].replace(/^[^:]*:\s*/, '').split(' → ').some(tk => canon(tk, MAPS[mode]) === ch)) out.push([t, i, p]); }));
+  return out;
+}
+function chordDetail(mode, i){
+  const M = MAPS[mode], ch = M.ch[i]; keyFor(mode);
+  const info = chordInfo(ch), name = chordName(ch);
+  let h = `<h3>${esc(ch.rn)}</h3><div class="sub"><b style="color:var(--c)">${esc(name)}</b> · ${esc(M.cats[ch.c][0])} · ${esc(KEY.name)}</div><p>${F(ch.fn)}</p>`;
+  h += `<h4>Chord tones</h4><div class="notes">${info.toks.map(t => `<span class="n ${info.guide.includes(t)?'land':'tone'}">${esc(noteOf(ch, t))}<small>${esc(t.iv)}</small></span>`).join('')}</div>`;
+  h += `<p style="color:var(--muted);font-size:14px">Highlighted: the notes to land on. ${ch.x ? 'Usual extensions: ' + esc(ch.x) + '.' : ''}</p>`;
+  // where it goes
+  const parts = splitProg(ch.use[1]).map(parseSym), me = parseSym(name);
+  let at = parts.findIndex(p => p && p.sym === name); if (at < 0) at = parts.findIndex(p => p && me && p.root === me.root);
+  h += `<h4>Where it goes</h4>${chainHTML(mode, ch.use[0], ch.use[1], at)}`;
+  if (at >= 0 && at < parts.length - 1 && parts[at+1]){
+    h += `<p><b>${esc(parts[at].sym)} → ${esc(parts[at+1].sym)}</b> — ${esc(rootMove(parts[at], parts[at+1]))}</p>${vlHTML(parts[at], parts[at+1])}
+      <p style="color:var(--muted);font-size:14px">Each note moves to the nearest note of the next chord. The half-step moves (highlighted) are the pull you hear — aim your line at them.</p>`;
+  }
+  if (at > 0 && parts[at-1]) h += `<p style="color:var(--muted);font-size:14px">Coming in from ${esc(parts[at-1].sym)}: ${esc(rootMove(parts[at-1], parts[at]).replace(/^./, c => c.toLowerCase()))}</p>`;
+  // scales
+  h += `<h4>What to play</h4><div class="scales" style="margin-left:22px;--c:var(--${ch.c})">${ch.sc.map((s, j) => scaleHTML(ch, s, j, mode)).join('')}</div>`;
+  // upper triads
+  const tri = upperTriads(ch);
+  if (tri.length) h += `<h4>Upper triads</h4><p style="font-size:14px;color:var(--muted)">Major and minor triads hidden inside ${esc(tri[0].scale)}. Play one as a 3-note shape over the chord to get these extensions without thinking about the scale:</p>
+    <div class="tri">${tri.map(t => `<span><b>${esc(t.name)}</b>${esc(t.ivs)}</span>`).join('')}</div>`;
+  // tips
+  const more = (MORE[mode][ch.sh] || []).map(F);
+  h += `<h4>Good to know</h4><ul>${more.map(m => `<li>${m}</li>`).join('')}<li>${esc(CAT_TIPS[ch.c])}</li><li>Land on ${info.guide.map(g => esc(noteOf(ch, g)) + ' (' + esc(g.iv) + ')').join(' and ')} at the ends of phrases — ${info.isDim ? 'then step up a half step into the next chord.' : 'they say exactly which chord this is.'}</li></ul>`;
+  const pw = progsWith(mode, ch);
+  if (pw.length) h += `<h4>Shows up in</h4><div class="grid">${pw.map(([t, k, p]) => progCard(mode, t, k, p)).join('')}</div>`;
+  return h;
+}
+function scaleDetail(mode, i, j){
+  const M = MAPS[mode], ch = M.ch[i], sc = ch.sc[j]; keyFor(mode);
+  const [name, why, root] = sc, base = baseName(name), r = root ? note(root[0], root[1]) : note(ch.d, ch.s);
+  const inf = SCALE_INFO[base] || ['','','',''], f = SCALE[base];
+  let h = `<h3>${esc(r + ' ' + name)}</h3><div class="sub">over <b style="color:var(--c)">${esc(chordName(ch))}</b> (${esc(ch.sh)}) · ${esc(KEY.name)}</div><p>${F(why)}</p>`;
+  if (f){
+    const semis = f.split(' ').map(tok).map(t => t.semi), steps = semis.map((s, k) => ((semis[(k+1) % semis.length] - s) % 12 + 12) % 12).map(d => d === 1 ? 'H' : d === 2 ? 'W' : d === 3 ? 'W+H' : d === 4 ? 'M3' : d);
+    h += `<h4>The scale</h4><p><b>${esc(inf[0])}</b></p><p class="mono">${esc(f)}</p><p style="color:var(--muted)">Steps: ${steps.join(' – ')}</p>`;
+    const ns = scaleNotes(ch, name, root);
+    h += `<h4>Over ${esc(chordName(ch))}</h4><div class="notes">${ns.map(n => `<span class="n ${n.cls}">${esc(n.name)}<small>${esc(n.iv)}</small></span>`).join('')}</div>
+      <ul><li><b>Land on</b> the filled notes — the chord’s 3rd and 7th.</li>
+      ${ns.some(n => n.cls === 'col') ? `<li><b>Feature</b> ${ns.filter(n => n.cls === 'col').map(n => esc(n.name) + ' (' + esc(n.iv) + ')').join(', ')} — the flavour of ${esc(base)}.</li>` : ''}
+      ${ns.some(n => n.cls === 'avoid') ? `<li><b>Pass through</b> ${ns.filter(n => n.cls === 'avoid').map(n => esc(n.name) + ' (' + esc(n.iv) + ')').join(', ')} — a half step above a chord tone, so it clashes if held.</li>` : ''}</ul>`;
+  }
+  if (inf[1]) h += `<h4>Sound & style</h4><p>${esc(inf[1])}</p><p style="color:var(--muted)">Where you hear it: ${esc(inf[2])}</p><h4>Tip</h4><p>${esc(inf[3])}</p>`;
+  // also fits
+  const pitch = ((KEY.p + (root ? root[1] : ch.s)) % 12);
+  const also = M.ch.filter(c => c !== ch && c.sc.some(s => baseName(s[0]) === base && ((KEY.p + (s[2] ? s[2][1] : c.s)) % 12) === pitch));
+  if (also.length) h += `<h4>The same scale also fits</h4><div class="chain">${also.map(c => `<span class="c" style="--c:var(--${c.c})" data-open="ch" data-mode="${mode}" data-i="${M.ch.indexOf(c)}">${esc(chordName(c))}<small>${esc(c.sh)}</small></span>`).join('')}</div>`;
+  return h;
+}
+function progCard(mode, type, k, p){
+  return `<div class="prog" data-open="pg" data-mode="${mode}" data-t="${type}" data-k="${k}"><div class="gen">${esc(p[1])}</div><h3>${esc(p[0])}</h3>
+    <div class="rns">${esc(p[2])}</div><div class="nts">${F(p[3])}</div><p>${F(p[4])}</p></div>`;
+}
+function progDetail(mode, t, k){
+  keyFor(mode); const p = PROGS[mode][t][k];
+  return `<h3>${esc(p[0])}</h3><div class="sub">${esc(p[1])} · ${esc(KEY.name)}</div>${chainHTML(mode, p[2], p[3], -1)}<p>${F(p[4])}</p>
+    <h4>Step by step</h4><p style="color:var(--muted);font-size:14px">How the root moves, and where each note of each chord goes next. Half-step moves are highlighted — those are the notes that create the pull.</p>${stepsHTML(p[3])}`;
+}
+function openDetail(ds){
+  const mode = ds.mode, M = MAPS[mode];
+  let h = '', c = 'ink';
+  if (ds.open === 'ch'){ c = M.ch[ds.i].c; h = chordDetail(mode, +ds.i); }
+  if (ds.open === 'sc'){ c = M.ch[ds.i].c; h = scaleDetail(mode, +ds.i, +ds.j); }
+  if (ds.open === 'pg'){ h = progDetail(mode, ds.t, +ds.k); }
+  sheet.style.setProperty('--c', `var(--${c})`);
+  sheet.innerHTML = `<button class="x" id="close" aria-label="Close">✕</button>` + h;
+  sheet.scrollTop = 0; document.body.classList.add('open');
+}
+const closeDetail = () => document.body.classList.remove('open');
+document.getElementById('veil').onclick = closeDetail;
+addEventListener('keydown', e => { if (e.key === 'Escape') closeDetail(); });
+sheet.onclick = e => { if (e.target.id === 'close') return closeDetail(); const o = e.target.closest('[data-open]'); if (o) openDetail(o.dataset); };
+
+/* ═════════════════════════ Harmony tab ═════════════════════════ */
+function renderHarmony(){
+  setKey(state.pc, 'major');
+  const maj = KEY.name;
+  let h = `<h2>Harmony</h2><p class="lede">How chords move: functions, root motion, cadences, the progressions you’ll meet, guide tones and upper triads. Everything is spelled in ${esc(maj)} and ${esc(TONIC.minor[state.pc])} minor — tap any progression for a step-by-step voice-leading breakdown.</p>`;
+  // functions
+  h += `<div class="label">Function — the three jobs a chord can do</div><div class="grid">
+   <div class="box"><h3 style="color:var(--dia)">Tonic — rest</h3><p><b>Major:</b> I, iii, vi. <b>Minor:</b> i, ♭III, (♭VI).<br>Stable. iii and vi share two notes with I and can stand in for it.</p></div>
+   <div class="box"><h3 style="color:var(--mi)">Predominant — move away</h3><p><b>Major:</b> ii, IV (+ borrowed iv, iiø7, ♭VI). <b>Minor:</b> iv, iiø7, ♭VI, (IV, ♭II).<br>They prepare the dominant; most contain the key’s 4th (${esc(note(3,5))}).</p></div>
+   <div class="box"><h3 style="color:var(--sec)">Dominant — tension</h3><p><b>Major:</b> V7, viiø7 (+ ♭II7, vii°7). <b>Minor:</b> V7, vii°7 (v and ♭VII are weak).<br>They contain the tritone ${esc(note(6,11))}–${esc(note(3,5))} that resolves into the tonic.</p></div>
+   <div class="box"><h3>The cycle</h3><p>Tonic → Predominant → Dominant → Tonic. Most progressions are this cycle, with steps skipped or a chord swapped for another from the same family.</p></div></div>`;
+  // root motion
+  h += `<div class="label">Root motion — how far the bass moves</div><div class="scrollx"><table class="t"><tr><th>Move</th><th>Feel</th><th>Example in ${esc(maj)}</th></tr>
+    <tr><td><b>Down a 5th</b> (up a 4th)</td><td>The strongest pull — “resolution”.</td><td>${esc(note(4,7))}7 → ${esc(note(0,0))}, ${esc(note(1,2))}m7 → ${esc(note(4,7))}7</td></tr>
+    <tr><td><b>Down a half step</b></td><td>Chromatic slide — tritone subs.</td><td>${esc(note(1,1))}7 → ${esc(note(0,0))}</td></tr>
+    <tr><td><b>Up a half step</b></td><td>Chromatic push — passing °7s.</td><td>${esc(note(0,1))}°7 → ${esc(note(1,2))}m7</td></tr>
+    <tr><td><b>By a step</b></td><td>Smooth, no shared notes — needs good voice leading.</td><td>${esc(note(3,5))} → ${esc(note(4,7))}, ${esc(note(6,10))} → ${esc(note(0,0))}</td></tr>
+    <tr><td><b>By a 3rd</b></td><td>Soft — two notes in common.</td><td>${esc(note(0,0))} → ${esc(note(5,9))}m, ${esc(note(0,0))} → ${esc(note(2,4))}m</td></tr>
+    <tr><td><b>Up a 5th</b> (down a 4th)</td><td>Away from home, or plagal back to it.</td><td>${esc(note(0,0))} → ${esc(note(4,7))}, ${esc(note(3,5))} → ${esc(note(0,0))}</td></tr></table></div>`;
+  // guide tones
+  const ii = parseSym(note(1,2)+'m7'), V = parseSym(note(4,7)+'7'), I = parseSym(note(0,0)+'maj7');
+  h += `<div class="label">Guide tones — the 3rds and 7ths</div><div class="box"><p>The 3rd and 7th define a chord. In a chain of chords whose roots fall by 5ths, each chord’s 7th falls a half step to become the next chord’s 3rd, and each 3rd stays to become the next 7th. Play just those two notes per chord and you hear the whole progression. ii–V–I in ${esc(maj)}:</p>
+    <p><b>${esc(ii.sym)} → ${esc(V.sym)}</b></p>${vlHTML(ii, V)}<p><b>${esc(V.sym)} → ${esc(I.sym)}</b></p>${vlHTML(V, I)}</div>`;
+  // cadences & progressions
+  ['major','minor'].forEach(mode => {
+    setKey(state.pc, mode);
+    h += `<div class="label">Cadences in ${esc(KEY.name)} <span>— how phrases end</span></div><div class="grid">${PROGS[mode].cad.map((p, k) => progCard(mode, 'cad', k, p)).join('')}</div>`;
+    h += `<div class="label">Progressions in ${esc(KEY.name)}</div><div class="grid">${PROGS[mode].prog.map((p, k) => progCard(mode, 'prog', k, p)).join('')}</div>`;
+  });
+  // upper structure triads
+  setKey(state.pc, 'major');
+  const G = note(4,7), C = note(0,0), D = note(1,2);
+  const row = (tri, over, ivs, src) => `<tr><td><b>${esc(tri)}</b> over ${esc(over)}</td><td class="mono">${esc(ivs)}</td><td>${esc(src)}</td></tr>`;
+  h += `<div class="label">Upper-structure triads <span>— a simple triad played over a chord gives you its extensions</span></div>
+    <div class="scrollx"><table class="t"><tr><th>Triad</th><th>Gives you</th><th>Sound / scale</th></tr>
+    ${row(note(4,7), C+'maj7', '5 7 9', 'maj9 — Ionian')}
+    ${row(note(1,2), C+'maj7', '9 ♯11 13', 'Lydian — the jazz major sound')}
+    ${row(note(2,4)+'m', C+'maj7', '3 5 7', 'the top of the chord')}
+    ${row(note(3,5), D+'m7', '♭3 5 ♭7', 'the top of the chord')}
+    ${row(note(4,7), D+'m7', '11 13 1', 'Dorian — the ♮13 colour')}
+    ${row(note(0,0), D+'m7', '♭7 9 11', 'm11 — the modern minor sound')}
+    ${row(note(5,9), G+'7', '9 ♯11 13', 'Lydian Dominant (“II over V”)')}
+    ${row(note(2,4), G+'7', '13 ♭9 3', 'Half–Whole Diminished — 13♭9')}
+    ${row(note(6,10), G+'7', '♯9 5 ♭7', 'Half–Whole Diminished — 7♯9')}
+    ${row(note(1,1), G+'7', '♭5 ♭7 ♭9', 'Altered')}
+    ${row(note(2,3), G+'7', '♭13 1 ♯9', 'Altered — the darkest')}
+    ${row(note(3,5), G+'7sus4', '♭7 9 11', '9sus4 = IV/5')}
+    </table></div><p style="color:var(--muted);font-size:14px">Guitar tip: a triad on the top three strings over the bass player’s root is the quickest route to “expensive” chords. Tap any chord on the maps to see the upper triads its first-choice scale contains.</p>`;
+  return h;
+}
+
+/* ═════════════════════════ App ═════════════════════════ */
+const main = document.getElementById('main'), keySel = document.getElementById('key');
+function render(){
+  document.getElementById('tabs').innerHTML = TABS.map(([id, n, sub]) => `<button data-tab="${id}" class="${state.tab===id?'on':''}">${n}${sub ? ` <small>${sub}</small>` : ''}</button>`).join('');
+  const mode = state.tab.startsWith('minor') ? 'minor' : state.tab === 'quiz' ? Q.mode : 'major';
+  keySel.innerHTML = TONIC[mode].map((n, i) => `<option value="${i}" ${i===state.pc?'selected':''}>${n} ${mode}</option>`).join('');
+  if (state.tab === 'quiz'){ if (!Q.q) Q.q = makeQ(); main.innerHTML = renderQuiz(); }
+  else if (state.tab === 'harmony') main.innerHTML = renderHarmony();
+  else main.innerHTML = renderMap(mode, state.tab.endsWith('2') ? 2 : 1);
+  if (state.theme) document.documentElement.dataset.theme = state.theme; else delete document.documentElement.dataset.theme;
+}
+document.getElementById('tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (!b) return; state.tab = b.dataset.tab; save(); render(); scrollTo(0, 0); };
+keySel.onchange = () => { state.pc = +keySel.value; save(); if (state.tab === 'quiz') Q.q = makeQ(); render(); };
+document.getElementById('theme').onclick = () => {
+  const dark = state.theme ? state.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  state.theme = dark ? 'light' : 'dark'; save(); render();
+};
+main.onclick = e => {
+  const j = e.target.closest('[data-jump]');
+  if (j){ const el = document.getElementById(j.dataset.jump); el.scrollIntoView({behavior:'smooth', block:'start'}); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1400); return; }
+  const s = e.target.closest('[data-q]');
+  if (s){ const v = s.dataset.v; Q[s.dataset.q] = v === 'true' ? true : v === 'false' ? false : isNaN(+v) ? v : +v; Q.q = makeQ(); render(); return; }
+  const a = e.target.closest('[data-ans]');
+  if (a && !Q.q.done){ Q.q.done = true; Q.q.pick = a.dataset.ans; Q.total++; if (Q.q.pick === Q.q.a){ Q.right++; Q.streak++; } else Q.streak = 0; render(); return; }
+  if (e.target.id === 'next'){ Q.q = makeQ(); render(); scrollTo(0, 0); }
+  const o = e.target.closest('[data-open]'); if (o) openDetail(o.dataset);
+};
+render();
+</script>
+</body>
+</html>
