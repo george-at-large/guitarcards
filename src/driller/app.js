@@ -115,6 +115,7 @@ function load() {
   const list = practicesFor(S.scale);
   if (!list.some((p) => p.id === S.prac)) S.prac = list[0].id;
   // a climb runs over the whole neck, whatever area is picked
+  if (!isClimb() && !isChScale() && S.mode !== 'numbers') S.lastDrill = S.prac;
   if (isWide()) area = positions(S.scale, S.key, 'whole').list[0];
   pat = pattern(S.prac, S.scale, S.key, area, seed, S.cs);
   // a drill in parts (each inversion, string pair, string): play and show one part, or all of them
@@ -533,7 +534,7 @@ function infoFor(pid) {
   return '';
 }
 
-const where = () => (isWide() ? `<div class="sub">${isClimb() ? 'Climbs run' : 'The ascending chord scale runs'} over the whole neck, so Where doesn’t apply.${isClimb() ? ' Pick a drill from the first menu to go back to one area.' : ' Pick In position to play it in one area.'}</div>` : `
+const where = () => (isWide() ? `<div class="sub">${isClimb() ? 'Climbs run' : 'The ascending chord scale runs'} over the whole neck, so Where doesn’t apply.${isClimb() ? ' Set Climbing the neck to Off to go back to your drill.' : ' Pick In position to play it in one area, or set Chord scale to Off.'}</div>` : `
   <label><span>Where</span><select id="dArea">${areaOpts()}</select></label>
   ${data.list.length > 1 ? `<div class="chips pos">${data.list.map((p, i) => `<button data-pos="${i}" class="${i === posMap()[curArea()] ? 'on' : ''}">${esc(p.short)}</button>`).join('')}</div>` : ''}
   <div class="sub">${esc(area.title)} · ${esc(isCont() ? area.sub.split(';')[0] : area.sub)}</div>`);
@@ -552,8 +553,8 @@ function practiceBlock() {
       <div class="flick"><button id="dPrPrev" aria-label="Previous drill">◀</button>
         <select id="dPrac">${isClimb() || isChScale() ? '<option value="" selected>Drills in one area…</option>' : ''}${CATS.filter(([c]) => c !== 'climb' && c !== 'chscale').map(([c, cl]) => { const ps = list.filter((x) => x.cat === c); return ps.length ? `<optgroup label="${cl}">${ps.map((x) => opt(x.id, (isBest(S.scale, x.id) ? '★ ' : '') + x.name, S.prac)).join('')}</optgroup>` : ''; }).join('')}</select>
         <button id="dPrNext" aria-label="Next drill">▶</button></div>
-      ${climbs.length ? `<label class="climbsel"><span>Climbing the neck</span><select id="dClimb">${isClimb() ? '' : '<option value="" selected>Pick a climb…</option>'}${climbs.map((x) => opt(x.id, (isBest(S.scale, x.id) ? '★ ' : '') + x.name, S.prac)).join('')}</select></label>` : ''}
-      ${chs.length ? `<label class="climbsel"><span>Chord scale</span><select id="dChs">${isChScale() ? '' : '<option value="" selected>Pick triads or 7ths…</option>'}${chs.map((x) => opt(x.id, x.name, S.prac)).join('')}</select></label>` : ''}
+      ${climbs.length ? `<label class="climbsel"><span>Climbing the neck</span><select id="dClimb"><option value="" ${isClimb() ? '' : 'selected'}>${isClimb() ? 'Off: back to the drill' : 'Off'}</option>${climbs.map((x) => opt(x.id, (isBest(S.scale, x.id) ? '★ ' : '') + x.name, S.prac)).join('')}</select></label>` : ''}
+      ${chs.length ? `<label class="climbsel"><span>Chord scale</span><select id="dChs"><option value="" ${isChScale() ? '' : 'selected'}>${isChScale() ? 'Off: back to the drill' : 'Off'}</option>${chs.map((x) => opt(x.id, x.name, S.prac)).join('')}</select></label>` : ''}
       ${isChScale() ? csOpts(p.id) : ''}
       ${pat.parts?.length > 1 ? `<div class="chips secs">${pat.parts.map((nm, i) => `<button data-sec="${i}" class="${(S.sec[p.id] ?? 0) === i ? 'on' : ''}">${esc(nm[0].toUpperCase() + nm.slice(1))}</button>`).join('')}<button data-sec="all" class="${S.sec[p.id] === 'all' ? 'on' : ''}">All</button></div>` : ''}
       ${drillText(p)}
@@ -1057,10 +1058,12 @@ function bind() {
   on('dPrNext', 'onclick', () => flickPrac(1));
   on('dPrac', 'onchange', (e) => { if (!e.target.value) return; S.prac = e.target.value; seed = Math.random(); redo(); });
   $app.querySelectorAll('[data-sec]').forEach((b) => (b.onclick = () => { S.sec[S.prac] = b.dataset.sec === 'all' ? 'all' : Number(b.dataset.sec); redo(); }));
-  on('dChs', 'onchange', (e) => { if (!e.target.value) return; S.prac = e.target.value; seed = Math.random(); redo(); });
+  // off: back to the last drill in one area
+  const offExtra = () => { const l = practicesFor(S.scale).filter((x) => x.cat !== 'climb' && x.cat !== 'chscale'); S.prac = l.some((x) => x.id === S.lastDrill) ? S.lastDrill : l[0].id; seed = Math.random(); redo(); };
+  on('dChs', 'onchange', (e) => { if (!e.target.value) return offExtra(); S.prac = e.target.value; seed = Math.random(); redo(); });
   on('dCsV', 'onchange', (e) => { S.cs[e.target.dataset.k] = e.target.value; redo(); });
   $app.querySelectorAll('[data-csmode]').forEach((b) => (b.onclick = () => { S.cs.mode = b.dataset.csmode; redo(); }));
-  on('dClimb', 'onchange', (e) => { if (!e.target.value) return; S.prac = e.target.value; seed = Math.random(); redo(); });
+  on('dClimb', 'onchange', (e) => { if (!e.target.value) return offExtra(); S.prac = e.target.value; seed = Math.random(); redo(); });
   // transport
   on('dGo', 'onclick', () => { if (run) stopRun(); else { changed(); startRun(); } render(); });
   const bpm = (d) => { S.bpm = Math.max(30, Math.min(260, S.bpm + d)); save(); $('dBpm').textContent = `${S.bpm} bpm`; if ($('cSpeedL')) { $('cSpeedL').textContent = speedLabel(); contCount(); } };
