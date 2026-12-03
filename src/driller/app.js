@@ -19,7 +19,7 @@ import { BUILD } from './build.js';
 import * as CT from './continuous.js';
 import * as MD from './modal.js';
 import * as CR from './callresp.js';
-import { anchorsFor } from './anchor.js';
+import { anchorsFor, WHY as A_WHY } from './anchor.js';
 
 // ---------- state ----------
 const KEY = 'driller.v1';
@@ -518,7 +518,7 @@ function transport(label = 'Start') {
 function anchorBlock(id = scId()) {
   const l = anchorsFor(id, data.root);
   if (!l.length) return '';
-  return `<div class="anchor"><b>Anchor</b><span class="asub">Where you’d play ${esc(titleOf())}</span><ul>${l.map((a) => `<li><span class="ach">${esc(a.chord)}</span><span class="aw">${esc(a.where)}${a.from ? `<i> · start the scale on ${esc(a.from)}</i>` : ''}</span>${a.prog.length ? `<span class="apr">${a.prog.map((c) => (c.on ? `<b>${esc(c.name)}</b>` : esc(c.name))).join(' ')}</span>` : ''}</li>`).join('')}</ul></div>`;
+  return `<div class="anchor"><b>Anchor</b><span class="asub">Where you’d play ${esc(titleOf())}</span><ul>${l.map((a) => `<li><span class="ach">${esc(a.chord)}</span><span class="aw">${esc(a.where)}${a.from ? `<i> · start the scale on ${esc(a.from)}</i>` : ''}</span>${a.prog.length ? `<span class="apr">${a.prog.map((c) => (c.on ? `<b>${esc(c.name)}</b>` : esc(c.name))).join(' ')}</span>` : ''}</li>`).join('')}</ul>${A_WHY[id] ? `<p class="awhy"><b>Why this one</b> ${esc(A_WHY[id])}</p>` : ''}</div>`;
 }
 
 function drillPanel() {
