@@ -7,7 +7,7 @@ const fx = (f) => 1 - Math.pow(2, -f / 12);
 
 // opts: { dir: 'v' | 'h', from, to, win, ghosts: [{string, fret, cls}], dots: [{string, fret, cls, label, ring, tag, lit}],
 //   links: [[{string, fret}, …]] notes played together, joined by a bar (the rungs of a ladder) }
-export function neck({ dir = 'v', from = 0, to = 15, win = null, ghosts = [], dots = [], links = [], thin = false } = {}) {
+export function neck({ dir = 'v', from = 0, to = 15, win = null, ghosts = [], dots = [], links = [], thin = false, hot = null } = {}) {
   const v = dir === 'v', nut = from <= 1;
   const a0 = nut ? 0 : from - 1, end = to + 0.6;
   // along: the length of the neck in px; across: the width of the strings
@@ -56,6 +56,8 @@ export function neck({ dir = 'v', from = 0, to = 15, win = null, ghosts = [], do
     const pts = l.filter(show).map(xy);
     if (pts.length > 1) svg += `<polyline class="link${thin ? ' thin' : ''}" points="${pts.map((p) => p.join(',')).join(' ')}"/>`;
   }
+  // the notes sounding now, if they're struck together: joined boldly
+  if (hot) { const pts = hot.filter(show).map(xy); if (pts.length > 1) svg += `<polyline class="link hot" points="${pts.map((p) => p.join(',')).join(' ')}"/>`; }
   for (const n of dots) {
     if (!show(n)) continue;
     const [x, y] = xy(n);

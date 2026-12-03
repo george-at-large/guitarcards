@@ -14,6 +14,7 @@ export const CATS = [
   ['voc', 'Vocabulary'],
   ['two', 'Two at once'],
   ['climb', 'Climbing the neck'],
+  ['chscale', 'Chord scale'],
 ];
 const CHROM = ['1', '♭2', '2', '♭3', '3', '4', '♯4', '5', '♭6', '6', '♭7', '7'];
 // a group can carry a label (Strings 6 & 4, into ♭3) and a direction (up or down), shown with the pattern
@@ -103,6 +104,94 @@ function ladder(S, steps, strings) {
     up.push(tag([g, null], null, 'up'));
   }
   return up.concat([...up].reverse().slice(1).map((g) => tag([...g], null, 'down')));
+}
+
+// ---------- chord scale: the scale's own chords (triads or 7ths) on every degree, as grips ----------
+// voicings: strings low to high, and the chord members (0 root, 1 3rd, 2 5th, 3 7th) low to high for each inversion
+export const CS_VOICINGS = {
+  3: [
+    ['321', 'Strings 3‑2‑1', [{ strings: [3, 2, 1], orders: [[0, 1, 2], [1, 2, 0], [2, 0, 1]] }]],
+    ['432', 'Strings 4‑3‑2', [{ strings: [4, 3, 2], orders: [[0, 1, 2], [1, 2, 0], [2, 0, 1]] }]],
+    ['543', 'Strings 5‑4‑3', [{ strings: [5, 4, 3], orders: [[0, 1, 2], [1, 2, 0], [2, 0, 1]] }]],
+    ['654', 'Strings 6‑5‑4', [{ strings: [6, 5, 4], orders: [[0, 1, 2], [1, 2, 0], [2, 0, 1]] }]],
+  ],
+  4: [
+    ['d2b', 'Drop 2, strings 5‑4‑3‑2', [{ strings: [5, 4, 3, 2], orders: [[0, 2, 3, 1], [1, 3, 0, 2], [2, 0, 1, 3], [3, 1, 2, 0]] }]],
+    ['d2a', 'Drop 2, strings 4‑3‑2‑1', [{ strings: [4, 3, 2, 1], orders: [[0, 2, 3, 1], [1, 3, 0, 2], [2, 0, 1, 3], [3, 1, 2, 0]] }]],
+    ['d3a', 'Drop 3, root on the low E', [{ strings: [6, 4, 3, 2], orders: [[0, 3, 1, 2], [1, 0, 2, 3], [2, 1, 3, 0], [3, 2, 0, 1]] }]],
+    ['d3b', 'Drop 3, root on the A', [{ strings: [5, 3, 2, 1], orders: [[0, 3, 1, 2], [1, 0, 2, 3], [2, 1, 3, 0], [3, 2, 0, 1]] }]],
+    ['shell', 'Shells (1‑7‑3 and 1‑3‑7)', [{ strings: [6, 4, 3], orders: [[0, 3, 1]] }, { strings: [5, 4, 3], orders: [[0, 1, 3]] }]],
+  ],
+};
+const QUAL = { '4 7': 'maj', '3 7': 'min', '3 6': 'dim', '4 8': 'aug', '4 7 11': 'maj7', '4 7 10': '7', '3 7 10': 'm7', '3 6 10': 'm7b5', '3 6 9': 'dim7', '3 7 11': 'mMaj7', '4 8 11': 'maj7#5', '4 8 10': '7#5', '4 6 10': '7b5', '4 6 11': 'maj7b5' };
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
+// the chord on each degree: { deg, ivs (scale intervals of its members), q (chord quality id), roman }
+export function scaleChords(id, n) {
+  const ivs = [...ivsOf(id)].sort((a, b) => semi(a) - semi(b));
+  return ivs.map((_, d) => {
+    const m = Array.from({ length: n }, (_, k) => ivs[(d + 2 * k) % 7]);
+    const rel = m.slice(1).map((iv) => ((semi(iv) - semi(m[0])) % 12 + 12) % 12).join(' ');
+    const q = QUAL[rel] || (n === 3 ? 'maj' : '7');
+    const minor = /^(min|dim|m7|m7b5|dim7|mMaj7)$/.test(q);
+    const r = minor ? ROMAN[d].toLowerCase() : ROMAN[d];
+    const acc = (m[0].match(/^[b#]+/) || [''])[0];
+    const roman = acc + r + (q === 'dim' || q === 'dim7' ? '°' : q === 'm7b5' ? 'ø' : q === 'aug' || q === 'maj7#5' ? '+' : '');
+    return { deg: d, ivs: m, q, roman };
+  });
+}
+// every way to voice one chord on a voicing: [{ notes, inv, bass }] (notes low to high, within a four-fret stretch)
+function voicingsOf(ch, pc, sets) {
+  const out = [];
+  for (const { strings, orders } of sets) orders.forEach((ord, inv) => {
+    const mem = ord.map((k) => ch.ivs[k]);
+    const pcs = mem.map((iv) => (pc + semi(iv)) % 12);
+    for (let fb = 0; fb <= 19; fb++) {
+      if ((F.OPEN[strings[0]] + fb) % 12 !== pcs[0]) continue;
+      const notes = []; let prev = -1, ok = true;
+      for (let i = 0; i < mem.length && ok; i++) {
+        const s = strings[i];
+        let m = i === 0 ? F.OPEN[s] + fb : prev + 1;
+        while (m % 12 !== pcs[i]) m++;
+        const f = m - F.OPEN[s];
+        if (f < 0 || f > 19) ok = false; else { notes.push({ string: s, fret: f, midi: m, iv: mem[i] }); prev = m; }
+      }
+      if (!ok) continue;
+      const fr = notes.map((x) => x.fret).filter((f) => f > 0);
+      if (fr.length > 1 && Math.max(...fr) - Math.min(...fr) > 4) continue;
+      out.push({ notes, inv, bass: fb, lo: Math.min(...notes.map((x) => x.fret)), hi: Math.max(...notes.map((x) => x.fret)) });
+    }
+  });
+  return out;
+}
+// the chord scale: I to vii and the octave I, then back down, each chord held for two beats (four counts)
+function chordScale(id, pc, n, opts, win) {
+  const mode = opts?.mode || 'pos', vkey = opts?.[n === 3 ? 'tri' : 'sev'];
+  const V = CS_VOICINGS[n].find((v) => v[0] === vkey) || CS_VOICINGS[n][0];
+  const chords = scaleChords(id, n), seq = [...chords, chords[0]];
+  let picks = [];
+  if (mode === 'asc') {
+    // root position up the neck: each chord the lowest grip at or above the last one's bass, from I; if I sits too
+    // high for a whole octave to fit, start on the degree whose grip is lowest on the neck
+    const rp = (ch) => voicingsOf(ch, pc, V[2].slice(0, 1)).filter((x) => x.inv === 0).sort((a, b) => a.bass - b.bass);
+    const climbFrom = (d0) => { const out = []; let last = -1; for (let k = 0; k <= 7; k++) { const ch = chords[(d0 + k) % 7]; const c = rp(ch).find((x) => x.bass >= last); if (!c) break; out.push({ ch, v: c }); last = c.bass + 1; } return out; };
+    picks = climbFrom(0);
+    if (picks.length < 8) { const low = chords.map((ch) => rp(ch)[0]?.bass ?? 99); picks = climbFrom(low.indexOf(Math.min(...low))); }
+  } else {
+    // in position: every chord inside the area (any inversion), each one moving as little as possible from the last
+    const lo = win && !win.whole ? win.lo : 2, hi = win && !win.whole ? win.hi : 7;
+    let prev = null;
+    for (const ch of seq) {
+      const cs = voicingsOf(ch, pc, V[2]);
+      const out = (x) => Math.max(0, lo - x.lo) + Math.max(0, x.hi - hi);
+      const move = (x) => (prev ? x.notes.reduce((t, nn, i) => t + Math.abs(nn.fret - (prev.notes[i]?.fret ?? nn.fret)), 0) * 0.3 : Math.abs((x.lo + x.hi) / 2 - (lo + hi) / 2) * 0.2);
+      const c = cs.sort((a, b) => out(a) * 3 + move(a) - (out(b) * 3 + move(b)))[0];
+      if (!c) continue;
+      picks.push({ ch, v: c }); prev = c;
+    }
+  }
+  const grp = (p, dir) => tag([{ ...p.v.notes[0], both: p.v.notes, strum: true }, null, null, null], null, dir);
+  const up = picks.map((p) => grp(p, 'up'));
+  return up.concat(picks.slice(0, -1).reverse().map((p) => grp(p, 'down')));
 }
 
 export const PRACTICES = [
@@ -316,6 +405,10 @@ export const PRACTICES = [
       [[0, 2, 4, 'root position'], [2, 4, 7, '1st inversion'], [4, 7, 9, '2nd inversion']].forEach(([a, b, c, nm]) => { const g = ladder(S, [a, b, c], [3, 2, 1]); if (g[0]) g[0].label = nm; out.push(...g, [null, null]); });
       return out;
     } },
+  { id: 'cs3', cat: 'chscale', name: 'Triads of the scale', how: 'Play the triad built on each note of the scale as a chord, in order: I, ii, iii, IV and so on up to the I an octave higher, then back down. Each chord is held for two beats. In position: every chord in the area you picked, in whichever inversion is nearest, so your hand barely moves. Ascending: every chord in root position on the same strings, climbing the neck.', why: 'The chord scale is the map of the key: every chord a song in this key can use, in order. Players learn it to know where each chord is, to hear the quality of each degree (major, minor, diminished), and as the source of every diatonic progression.',
+    fits: (id) => sizeOf(id) === 7, gen: ({ P, id, pc, opts, win }) => (win ? chordScale(id, pc, 3, opts, win) : slide(P, [0, 2, 4]).slice(0, 4).map((xs) => tag([{ ...xs[0], both: xs }, null], null, 'up'))) },
+  { id: 'cs7', cat: 'chscale', name: '7th chords of the scale', how: 'Play the 7th chord built on each note of the scale, in order, up to the octave and back: in a major key Imaj7, iim7, iiim7, IVmaj7, V7, vim7, viiø. Each is held for two beats. In position: every chord in the area, in the inversion nearest the last chord (good voice leading). Ascending: every chord in root position on the same strings, climbing the neck.', why: 'The jazz version of the chord scale: drop 2, drop 3 and shell voicings of every 7th chord in the key are the basic vocabulary of comping, and playing them in order teaches you both the grips and the sound of each degree.',
+    fits: (id) => sizeOf(id) === 7, gen: ({ P, id, pc, opts, win }) => (win ? chordScale(id, pc, 4, opts, win) : slide(P, [0, 2, 4, 6]).slice(0, 4).map((xs) => tag([{ ...xs[0], both: xs }, null], null, 'up'))) },
 ];
 export const PR = Object.fromEntries(PRACTICES.map((p) => [p.id, p]));
 
@@ -328,10 +421,10 @@ export function practicesFor(id) {
 export const isBest = (id, pid) => (TIPS[id]?.best || []).includes(pid);
 
 // a pattern over an area: { groups, info }
-export function pattern(pid, id, pc, area, seed = 0.5) {
+export function pattern(pid, id, pc, area, seed = 0.5, opts = {}) {
   const P = area.path, rel = (n) => ((n.midi - pc) % 12 + 12) % 12;
   const chord = chordOf(id).map(semi);
-  const groups = (PR[pid] || PR.updown).gen({ P, notes: area.notes, chord, rel, pc, id, seed, win: area.win }).filter((g) => g.some(Boolean));
+  const groups = (PR[pid] || PR.updown).gen({ P, notes: area.notes, chord, rel, pc, id, seed, win: area.whole ? { ...area.win, whole: true } : area.win, opts }).filter((g) => g.some(Boolean));
   let info = '';
   if (pid === 'home') info = `Chord tones: ${chordOf(id).map(T.prettyIv).join(' ')}`;
   if (pid === 'pents') info = hiddenPents(id).map((x) => `minor pentatonic from the ${CHROM[(x + 9) % 12]} (= major from the ${CHROM[x]})`).join('; ');
@@ -340,7 +433,7 @@ export function pattern(pid, id, pc, area, seed = 0.5) {
 // a short example in this scale's degrees, counted up from the root (the {ex} in a description)
 // a short example: the first groups of the drill played up from the root, as [{ lab, semis }] (null for a group gap).
 // Above the octave, 2 4 6 read 9 11 13 and the root reads 8.
-const EXN = { c3nps: [1, 9], coct: [1, 8], cboxes: [1, 8], carp: [1, 7], cpair: [1, 8], cdbl3: [4, 1], cdbl6: [4, 1], ctri: [4, 1], outin: [1, 8], inout: [1, 8], pedaltop: [3, 2], onestring: [1, 9], dbl3: [4, 1], dbl6: [4, 1], dbl4: [4, 1], oct: [4, 1], droned: [4, 1], wedge: [4, 1], inv: [4, 5], updown: [1, 9], rootroot: [1, 9], home: [1, 5], ext: [1, 7], bebopdown: [1, 8], pents: [1, 6], into: [2, 8], enclose: [3, 4], dimtriads: [2, 3] };
+const EXN = { cs3: [4, 1], cs7: [4, 1], c3nps: [1, 9], coct: [1, 8], cboxes: [1, 8], carp: [1, 7], cpair: [1, 8], cdbl3: [4, 1], cdbl6: [4, 1], ctri: [4, 1], outin: [1, 8], inout: [1, 8], pedaltop: [3, 2], onestring: [1, 9], dbl3: [4, 1], dbl6: [4, 1], dbl4: [4, 1], oct: [4, 1], droned: [4, 1], wedge: [4, 1], inv: [4, 5], updown: [1, 9], rootroot: [1, 9], home: [1, 5], ext: [1, 7], bebopdown: [1, 8], pents: [1, 6], into: [2, 8], enclose: [3, 4], dimtriads: [2, 3] };
 export function example(pid, id) {
   if (pid === 'skip' || pid === 'anywhere') return null;
   const ivs = ivsOf(id), P = [];
@@ -425,6 +518,8 @@ export const SUITS = {
   cdbl3: [['ionian', 'mixolydian', 'dorian', 'aeolian'], 'Ionian (the major scale) and Mixolydian above all, Dorian and Aeolian for minor keys: the soul and R&B sound.'],
   cdbl6: [['ionian', 'mixolydian', 'dorian', 'aeolian', 'harm-min'], 'Ionian (the major scale) and Mixolydian above all, Dorian and Aeolian in minor keys, harmonic minor for a Spanish sound.'],
   ctri: [['ionian', 'dorian', 'mixolydian', 'aeolian', 'harm-min', 'mel-min'], 'Ionian (the major scale) first: the diatonic triads up the neck are the basic map of a key. Then the minor scales.'],
+  cs3: [['ionian', 'aeolian', 'harm-min', 'mel-min', 'dorian', 'mixolydian'], 'Ionian (the major scale) first, then natural, harmonic and melodic minor: these are the keys songs are written in. A mode’s chord scale is its parent key’s chords from another starting point.'],
+  cs7: [['ionian', 'aeolian', 'harm-min', 'mel-min', 'dorian'], 'Ionian (the major scale) above all: Imaj7 iim7 iiim7 IVmaj7 V7 vim7 viiø is the jazz map of a key. Then harmonic and melodic minor, where the minor-key ii–V–i chords come from.'],
   bebopdown: [[], 'The three bebop scales: descending from a chord tone on the beat, the chord tones keep landing on the beat.'],
 };
 // the scales a drill suits, in menu order (or 'all')

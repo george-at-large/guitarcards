@@ -9,7 +9,7 @@ import * as A from '../audio.js';
 import { esc } from '../fundamentals/core.js';
 import { GROUPS, ORDER, BY, TIPS, RATING, stars, nameOf, ivsOf, ivForNumber, semi, sizeOf, groupOf } from './data.js';
 import { AREAS, AREA_NAME, positions, positionsIvs, spell, placePitch, NECK_TOP } from './areas.js';
-import { PR, CATS, practicesFor, isBest, pattern, example, hiddenPents, TWISTS, SUITS, suitsFor } from './practice.js';
+import { PR, CATS, practicesFor, isBest, pattern, example, hiddenPents, TWISTS, SUITS, suitsFor, CS_VOICINGS, scaleChords } from './practice.js';
 import { chordOf } from './data.js';
 import { CHORD_LIST, CHORD_NAME, chordIvs, WK, workoutsFor, chordExample, progName } from './chords.js';
 import { spellRoot } from '../fundamentals/core.js';
@@ -27,7 +27,8 @@ let saved = {};
 try { saved = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { saved = {}; }
 const S = Object.assign({ tanSpeed: 2, fifth: true, tanpura: false, mode: 'drill', key: 7, scale: 'dorian', area: 'caged', pos: {}, prac: 'updown', labels: 'iv', zoom: false, bpm: 80, sub: 2, guide: true, click: true, drone: false }, saved);
 S.sec = saved.sec || {};
-S.game = Object.assign({ groups: [0, 1, 2, 3, 4, 5], areas: ['caged', 'pair', 'nps3'], keys: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], cats: ['runs', 'seq', 'arp', 'voc', 'two', 'climb'], every: 0, twist: true, locks: {}, done: 0 }, saved.game || {});
+S.cs = Object.assign({ mode: 'pos', tri: '321', sev: 'd2b' }, saved.cs || {});
+S.game = Object.assign({ groups: [0, 1, 2, 3, 4, 5], areas: ['caged', 'pair', 'nps3'], keys: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], cats: ['runs', 'seq', 'arp', 'voc', 'two', 'climb', 'chscale'], every: 0, twist: true, locks: {}, done: 0 }, saved.game || {});
 S.num = Object.assign({ len: 6, top: 9, style: 'melodic', line: null, hint: true, pool: 'all' }, saved.num || {});
 S.pos = Object.assign({ caged: 0, pair: 0, nps3: 0, neck: 0 }, S.pos);
 S.ch = Object.assign({ q: 'maj7', w: 'arp', area: 'caged', pos: { caged: 0, pair: 0, neck: 0 }, step: 0 }, saved.ch || {});
@@ -61,7 +62,11 @@ const isCont = () => S.mode === 'cont';
 let tmp = null;
 const scId = () => (isCont() ? (tmp ? tmp.id : S.cont.cur) : S.scale);
 const keyNow = () => (isCont() && tmp ? (S.key + tmp.r) % 12 : S.key);
-const isClimb = () => !isCh() && !isCont() && S.mode !== 'numbers' && PR[S.prac]?.cat === 'climb';
+const drillCat = () => (!isCh() && !isCont() && S.mode !== 'numbers' ? PR[S.prac]?.cat : null);
+const isClimb = () => drillCat() === 'climb';
+const isChScale = () => drillCat() === 'chscale';
+// drills over the whole neck: the climbs, and the chord scale played ascending
+const isWide = () => isClimb() || (isChScale() && S.cs.mode === 'asc');
 const curArea = () => (isCh() ? S.ch.area : isCont() ? S.cont.area : S.area);
 const posMap = () => (isCh() ? S.ch.pos : isCont() ? S.cont.pos : S.pos);
 const curIvs = () => (isCh() ? (WK[S.ch.w]?.scaleArea ? ivsOf('ionian') : chordIvs(S.ch.q)) : ivsOf(scId()));
@@ -110,8 +115,8 @@ function load() {
   const list = practicesFor(S.scale);
   if (!list.some((p) => p.id === S.prac)) S.prac = list[0].id;
   // a climb runs over the whole neck, whatever area is picked
-  if (isClimb()) area = positions(S.scale, S.key, 'whole').list[0];
-  pat = pattern(S.prac, S.scale, S.key, area, seed);
+  if (isWide()) area = positions(S.scale, S.key, 'whole').list[0];
+  pat = pattern(S.prac, S.scale, S.key, area, seed, S.cs);
   // a drill in parts (each inversion, string pair, string): play and show one part, or all of them
   if (PR[S.prac]?.sections) {
     const parts = [];
@@ -183,9 +188,9 @@ function drawNeck() {
   let base = stepNotes || area.notes;
   if (D && !stepNotes) {
     const extra = [...D.notes.values()].filter((n) => !area.notes.some((a) => a.string === n.string && a.fret === n.fret));
-    base = isClimb() ? [...D.notes.values()] : area.notes.concat(extra);
+    base = isWide() || isChScale() ? [...D.notes.values()] : area.notes.concat(extra);
   }
-  const unused = (k) => !!D && !stepNotes && !isClimb() && D.notes.size < area.notes.length && !D.notes.has(k);
+  const unused = (k) => !!D && !stepNotes && !isWide() && !isChScale() && D.notes.size < area.notes.length && !D.notes.has(k);
   let dots = base.map((n) => {
     const k = n.string + ':' + n.fret;
     return { string: n.string, fret: n.fret, cls: role(n.iv), ring: semi(n.iv) === 0, lit: isLit(n), tag: tags.get(k), dim: ((numHint || crTags) && !tags.has(k)) || unused(k),
@@ -219,12 +224,12 @@ function drawNeck() {
   // the rest of the scale, faint, all over the neck
   const ghosts = [];
   ghosts.push(...was);
-  if ((!area.whole || stepNotes || isClimb()) && labels !== 'none') {
+  if ((!area.whole || stepNotes || isWide()) && labels !== 'none') {
     const pcs = new Set(curIvs().map(semi));
     for (let s = 1; s <= 6; s++) for (let f = 0; f <= to; f++) { const r = ((F.OPEN[s] + f - keyNow()) % 12 + 12) % 12; if (pcs.has(r) && (labels !== 'root' || r === 0)) ghosts.push({ string: s, fret: f, cls: r === 0 ? 'r' : 'x' }); }
   }
   const showWin = !area.whole && (!stepNotes || WK[S.ch.w].usesArea);
-  box.innerHTML = neck({ dir: v ? 'v' : 'h', from, to, win: showWin && !isClimb() ? area.win : null, ghosts, dots, links: D && !stepNotes ? D.links : [], thin: !isClimb() });
+  box.innerHTML = neck({ dir: v ? 'v' : 'h', from, to, win: showWin && !isWide() ? area.win : null, ghosts, dots, links: D && !stepNotes ? D.links : [], thin: !isWide(), hot: lit && lit.length > 1 ? lit : null });
 }
 // every note the drill plays (by string:fret) and the groups struck together
 function drillNotes() {
@@ -288,8 +293,9 @@ function startRun() {
             if (S.guide) A.strum(n.chord.map((x) => x.midi).sort((a, b) => a - b), t, { vel: 0.7, dur: (60 / S.bpm) * 3.6 });
             m.timers.push(setTimeout(() => { if (run === m) { S.ch.step = n.step; lit = S.guide ? n.chord : null; render(); } }, at));
           } else if (n && n.both && S.guide) {
-            // a double stop: both notes struck together and held through the count after
-            for (const x of n.both) A.pluck(x.midi, t, { vel: 0.6, dur: Math.min(1.2, (60 / S.bpm / sub) * 2.4) });
+            // a chord of the chord scale is strummed and rings for two beats; a double stop is struck and held a count
+            if (n.strum) A.strum(n.both.map((x) => x.midi).sort((a, b) => a - b), t, { vel: 0.7, dur: (60 / S.bpm) * 2 });
+            else for (const x of n.both) A.pluck(x.midi, t, { vel: 0.6, dur: Math.min(1.2, (60 / S.bpm / sub) * 2.4) });
             m.timers.push(setTimeout(() => { if (run === m) { lit = n.both; drawNeck(); } }, at));
           } else if (n && S.guide) {
             A.pluck(n.midi, t, { vel: 0.7, dur: Math.min(0.6, (60 / S.bpm / sub) * 1.5) });
@@ -517,6 +523,7 @@ function pentsBlock() {
     </div>`;
 }
 function infoFor(pid) {
+  if (pid === 'cs3' || pid === 'cs7') return `The chords: ${scaleChords(scId(), pid === 'cs3' ? 3 : 4).map((c) => `${T.prettyRoman(c.roman)} ${noteOf(c.ivs[0])}${T.getChord(c.q).sym}`).join(' · ')}.`;
   const tones = () => chordOf(scId()).map((iv) => `${T.prettyIv(iv)} (${noteOf(iv)})`).join(', ');
   if (['home', 'inv', 'into', 'enclose'].includes(pid)) return `Chord tones: ${tones()}.`;
   if (pid === 'bebopdown') return `Chord tones: ${tones()}.`;
@@ -526,20 +533,28 @@ function infoFor(pid) {
   return '';
 }
 
-const where = () => (isClimb() ? `<div class="sub">Climbs run over the whole neck, so Where doesn’t apply. Pick a drill from the first menu to go back to one area.</div>` : `
+const where = () => (isWide() ? `<div class="sub">${isClimb() ? 'Climbs run' : 'The ascending chord scale runs'} over the whole neck, so Where doesn’t apply.${isClimb() ? ' Pick a drill from the first menu to go back to one area.' : ' Pick In position to play it in one area.'}</div>` : `
   <label><span>Where</span><select id="dArea">${areaOpts()}</select></label>
   ${data.list.length > 1 ? `<div class="chips pos">${data.list.map((p, i) => `<button data-pos="${i}" class="${i === posMap()[curArea()] ? 'on' : ''}">${esc(p.short)}</button>`).join('')}</div>` : ''}
   <div class="sub">${esc(area.title)} · ${esc(isCont() ? area.sub.split(';')[0] : area.sub)}</div>`);
 
+// the chord scale's options: in one position or climbing the neck, and the voicing
+function csOpts(pid) {
+  const n = pid === 'cs3' ? 3 : 4, k = n === 3 ? 'tri' : 'sev';
+  return `<div class="chips secs">${[['pos', 'In position'], ['asc', 'Ascending']].map(([v, l]) => `<button data-csmode="${v}" class="${S.cs.mode === v ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <label class="climbsel"><span>Voicing</span><select id="dCsV" data-k="${k}">${CS_VOICINGS[n].map(([v, l]) => opt(v, l, S.cs[k])).join('')}</select></label>`;
+}
 function practiceBlock() {
-  const list = practicesFor(S.scale), p = PR[S.prac], climbs = list.filter((x) => x.cat === 'climb');
+  const list = practicesFor(S.scale), p = PR[S.prac], climbs = list.filter((x) => x.cat === 'climb'), chs = list.filter((x) => x.cat === 'chscale');
   return `
     <div class="prac">
       <b class="pname">${isBest(S.scale, p.id) ? '★ ' : ''}${esc(p.name)}</b>
       <div class="flick"><button id="dPrPrev" aria-label="Previous drill">◀</button>
-        <select id="dPrac">${isClimb() ? '<option value="" selected>Drills in one area…</option>' : ''}${CATS.filter(([c]) => c !== 'climb').map(([c, cl]) => { const ps = list.filter((x) => x.cat === c); return ps.length ? `<optgroup label="${cl}">${ps.map((x) => opt(x.id, (isBest(S.scale, x.id) ? '★ ' : '') + x.name, S.prac)).join('')}</optgroup>` : ''; }).join('')}</select>
+        <select id="dPrac">${isClimb() || isChScale() ? '<option value="" selected>Drills in one area…</option>' : ''}${CATS.filter(([c]) => c !== 'climb' && c !== 'chscale').map(([c, cl]) => { const ps = list.filter((x) => x.cat === c); return ps.length ? `<optgroup label="${cl}">${ps.map((x) => opt(x.id, (isBest(S.scale, x.id) ? '★ ' : '') + x.name, S.prac)).join('')}</optgroup>` : ''; }).join('')}</select>
         <button id="dPrNext" aria-label="Next drill">▶</button></div>
       ${climbs.length ? `<label class="climbsel"><span>Climbing the neck</span><select id="dClimb">${isClimb() ? '' : '<option value="" selected>Pick a climb…</option>'}${climbs.map((x) => opt(x.id, (isBest(S.scale, x.id) ? '★ ' : '') + x.name, S.prac)).join('')}</select></label>` : ''}
+      ${chs.length ? `<label class="climbsel"><span>Chord scale</span><select id="dChs">${isChScale() ? '' : '<option value="" selected>Pick triads or 7ths…</option>'}${chs.map((x) => opt(x.id, x.name, S.prac)).join('')}</select></label>` : ''}
+      ${isChScale() ? csOpts(p.id) : ''}
       ${pat.parts?.length > 1 ? `<div class="chips secs">${pat.parts.map((nm, i) => `<button data-sec="${i}" class="${(S.sec[p.id] ?? 0) === i ? 'on' : ''}">${esc(nm[0].toUpperCase() + nm.slice(1))}</button>`).join('')}<button data-sec="all" class="${S.sec[p.id] === 'all' ? 'on' : ''}">All</button></div>` : ''}
       ${drillText(p)}
       ${isBest(S.scale, p.id) ? '<p class="star">★ One of the best drills for this scale.</p>' : ''}
@@ -1042,6 +1057,9 @@ function bind() {
   on('dPrNext', 'onclick', () => flickPrac(1));
   on('dPrac', 'onchange', (e) => { if (!e.target.value) return; S.prac = e.target.value; seed = Math.random(); redo(); });
   $app.querySelectorAll('[data-sec]').forEach((b) => (b.onclick = () => { S.sec[S.prac] = b.dataset.sec === 'all' ? 'all' : Number(b.dataset.sec); redo(); }));
+  on('dChs', 'onchange', (e) => { if (!e.target.value) return; S.prac = e.target.value; seed = Math.random(); redo(); });
+  on('dCsV', 'onchange', (e) => { S.cs[e.target.dataset.k] = e.target.value; redo(); });
+  $app.querySelectorAll('[data-csmode]').forEach((b) => (b.onclick = () => { S.cs.mode = b.dataset.csmode; redo(); }));
   on('dClimb', 'onchange', (e) => { if (!e.target.value) return; S.prac = e.target.value; seed = Math.random(); redo(); });
   // transport
   on('dGo', 'onclick', () => { if (run) stopRun(); else { changed(); startRun(); } render(); });
@@ -1141,6 +1159,7 @@ function openHelp() {
     ${row('Where', 'One CAGED shape: the five-fret area round one of the five chord shapes, so the CAGED letter just tells you where the roots sit. Two shapes joined: two neighbouring areas as one. 3 notes per string: seven long diagonal patterns, one from each note. Whole neck: everything. Zoom fills the screen with the area.')}
     ${row('The drill', 'A way of playing through the scale in that area: what to do, an example starting from the root (degrees, with the notes in this key under them; · separates one group from the next), and why it’s worth doing. ★ marks the drills that suit this scale best. ◀ ▶ step through every drill for the scale. The Two at once drills play two or three notes together (double stops): strike them at the same time and let them ring. Best for lists the scales a drill suits, the one on screen in amber.')}
     ${row('Climbing the neck', 'A second menu under the drills: exercises that travel the whole neck rather than staying in one area: diagonals (three notes a string), three octaves with a shift at each root, snaking through the five shapes, along one string, along two strings, and 3rds, 6ths and triads up the neck on the top strings. While one is picked the neck shows everything and Where doesn’t apply.')}
+    ${row('Chord scale', 'A third menu: the triads or 7th chords built on every note of the scale (I, ii, iii … up to the octave and back), strummed one every two beats. In position keeps every chord in the area you picked, each in the inversion nearest the one before. Ascending plays them all in root position on the same strings, climbing the neck. Pick the voicing: close triads on any three neighbouring strings, or for 7ths drop 2, drop 3 or shells. The neck shows just the chord scale, with each chord’s notes joined.')}
     ${row('Start', 'Starts the metronome (after one bar of count-in). With Play notes on, the app also plays the drill in time and lights each note on the neck, so you can hear and see it before you play along. Turn Play notes off to play it yourself to the click.')}
     ${row('8ths / Triplets / 16ths', 'How many notes per click: one note per subdivision.')}
     ${row('Drone', 'A low held note on the key’s root (and its 5th if the scale has one), so you hear every note against home. Tanpura swaps it for a tanpura: four strings plucked round and round (the 5th, the root, the root, the low root), the way Indian music holds its tonic. If the scale has no 5th, the first string goes to the 4th, or to the root.')}
