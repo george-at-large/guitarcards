@@ -351,3 +351,7 @@ button:disabled { opacity: .35; }
 .chips.secs { margin: 2px 0 4px; }
 .neck .link.thin { stroke-width: 2.5; stroke: rgba(255, 255, 255, 0.35); }
 .neck .link.hot { stroke: rgba(255, 181, 71, 0.9); stroke-width: 6; }
+.prac .more { margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.08); display: flex; flex-direction: column; gap: 2px; }
+.prac .more .climbsel { margin-top: 4px; }
+.prac .more { width: 100%; box-sizing: border-box; grid-column: 1 / -1; }
+.prac .more .climbsel, .prac .more select { width: 100%; }

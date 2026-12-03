@@ -553,12 +553,14 @@ function practiceBlock() {
       <div class="flick"><button id="dPrPrev" aria-label="Previous drill">◀</button>
         <select id="dPrac">${isClimb() || isChScale() ? '<option value="" selected>Drills in one area…</option>' : ''}${CATS.filter(([c]) => c !== 'climb' && c !== 'chscale').map(([c, cl]) => { const ps = list.filter((x) => x.cat === c); return ps.length ? `<optgroup label="${cl}">${ps.map((x) => opt(x.id, (isBest(S.scale, x.id) ? '★ ' : '') + x.name, S.prac)).join('')}</optgroup>` : ''; }).join('')}</select>
         <button id="dPrNext" aria-label="Next drill">▶</button></div>
-      ${climbs.length ? `<label class="climbsel"><span>Climbing the neck</span><select id="dClimb"><option value="" ${isClimb() ? '' : 'selected'}>${isClimb() ? 'Off: back to the drill' : 'Off'}</option>${climbs.map((x) => opt(x.id, (isBest(S.scale, x.id) ? '★ ' : '') + x.name, S.prac)).join('')}</select></label>` : ''}
-      ${chs.length ? `<label class="climbsel"><span>Chord scale</span><select id="dChs"><option value="" ${isChScale() ? '' : 'selected'}>${isChScale() ? 'Off: back to the drill' : 'Off'}</option>${chs.map((x) => opt(x.id, x.name, S.prac)).join('')}</select></label>` : ''}
-      ${isChScale() ? csOpts(p.id) : ''}
+${isChScale() ? csOpts(p.id) : ''}
       ${pat.parts?.length > 1 ? `<div class="chips secs">${pat.parts.map((nm, i) => `<button data-sec="${i}" class="${(S.sec[p.id] ?? 0) === i ? 'on' : ''}">${esc(nm[0].toUpperCase() + nm.slice(1))}</button>`).join('')}<button data-sec="all" class="${S.sec[p.id] === 'all' ? 'on' : ''}">All</button></div>` : ''}
       ${drillText(p)}
       ${isBest(S.scale, p.id) ? '<p class="star">★ One of the best drills for this scale.</p>' : ''}
+      <div class="more">
+      ${climbs.length ? `<label class="climbsel"><span>Climbing the neck</span><select id="dClimb"><option value="" ${isClimb() ? '' : 'selected'}>${isClimb() ? 'Off: back to the drill' : 'Off'}</option>${climbs.map((x) => opt(x.id, (isBest(S.scale, x.id) ? '★ ' : '') + x.name, S.prac)).join('')}</select></label>` : ''}
+      ${chs.length ? `<label class="climbsel"><span>Chord scale</span><select id="dChs"><option value="" ${isChScale() ? '' : 'selected'}>${isChScale() ? 'Off: back to the drill' : 'Off'}</option>${chs.map((x) => opt(x.id, x.name, S.prac)).join('')}</select></label>` : ''}
+      </div>
     </div>`;
 }
 function transport(label = 'Start') {
