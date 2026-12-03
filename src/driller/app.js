@@ -185,7 +185,7 @@ function drawNeck() {
   // the drill's own notes: a climb shows only those (the rest of the scale stays faint); a drill in one area dims the
   // area's notes it doesn't use and adds any it plays outside the area (a double stop's other string). Notes struck
   // together are joined (the rungs of a ladder).
-  const D = drillNotes();
+  const D = S.neckDrill === false ? null : drillNotes();
   let base = stepNotes || area.notes;
   if (D && !stepNotes) {
     const extra = [...D.notes.values()].filter((n) => !area.notes.some((a) => a.string === n.string && a.fret === n.fret));
@@ -575,6 +575,7 @@ function practiceBlock() {
       <div class="flick"><button id="dPrPrev" aria-label="Previous drill">◀</button>
         <select id="dPrac">${isClimb() || isChScale() ? '<option value="" selected>Drills in one area…</option>' : ''}${CATS.filter(([c]) => c !== 'climb' && c !== 'chscale').map(([c, cl]) => { const ps = list.filter((x) => x.cat === c); return ps.length ? `<optgroup label="${cl}">${ps.map((x) => opt(x.id, `${drillStars(S.scale, x.id)}  ${x.name}`, S.prac)).join('')}</optgroup>` : ''; }).join('')}</select>
         <button id="dPrNext" aria-label="Next drill">▶</button></div>
+      <div class="row tg"><button id="dNeckView" class="sm ${S.neckDrill !== false ? 'on' : ''}">${S.neckDrill !== false ? 'Neck: showing the drill' : 'Neck: showing the scale'}</button></div>
 ${isChScale() ? csOpts(p.id) : ''}
       ${pat.parts?.length > 1 ? `<div class="chips secs">${pat.parts.map((nm, i) => `<button data-sec="${i}" class="${(S.sec[p.id] ?? 0) === i ? 'on' : ''}">${esc(nm[0].toUpperCase() + nm.slice(1))}</button>`).join('')}<button data-sec="all" class="${S.sec[p.id] === 'all' ? 'on' : ''}">All</button></div>` : ''}
       ${drillText(p)}
@@ -1037,6 +1038,7 @@ function bind() {
   }));
   on('dKey', 'onchange', (e) => { S.key = Number(e.target.value); redo(); });
   on('dScale', 'onchange', (e) => { S.scale = e.target.value; redo(); });
+  on('dNeckView', 'onclick', () => { S.neckDrill = S.neckDrill === false; save(); render(); });
   on('dRand', 'onclick', () => { const r = randomScaleKey(); S.scale = r.scale; S.key = r.key; seed = Math.random(); redo(); });
   on('dArea', 'onchange', (e) => { if (isCh()) S.ch.area = e.target.value; else if (isCont()) S.cont.area = e.target.value; else S.area = e.target.value; redo(); });
   // continuous
