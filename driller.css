@@ -347,3 +347,6 @@ button:disabled { opacity: .35; }
 .suits b.here { color: var(--amber); font-weight: 600; }
 .climbsel { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
 .climbsel span { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.neck .link { fill: none; stroke: rgba(255, 255, 255, 0.55); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+.chips.secs { margin: 2px 0 4px; }
+.neck .link.thin { stroke-width: 2.5; stroke: rgba(255, 255, 255, 0.35); }

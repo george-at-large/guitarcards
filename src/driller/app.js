@@ -26,6 +26,7 @@ const KEY = 'driller.v1';
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { saved = {}; }
 const S = Object.assign({ tanSpeed: 2, fifth: true, tanpura: false, mode: 'drill', key: 7, scale: 'dorian', area: 'caged', pos: {}, prac: 'updown', labels: 'iv', zoom: false, bpm: 80, sub: 2, guide: true, click: true, drone: false }, saved);
+S.sec = saved.sec || {};
 S.game = Object.assign({ groups: [0, 1, 2, 3, 4, 5], areas: ['caged', 'pair', 'nps3'], keys: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], cats: ['runs', 'seq', 'arp', 'voc', 'two', 'climb'], every: 0, twist: true, locks: {}, done: 0 }, saved.game || {});
 S.num = Object.assign({ len: 6, top: 9, style: 'melodic', line: null, hint: true, pool: 'all' }, saved.num || {});
 S.pos = Object.assign({ caged: 0, pair: 0, nps3: 0, neck: 0 }, S.pos);
@@ -111,6 +112,15 @@ function load() {
   // a climb runs over the whole neck, whatever area is picked
   if (isClimb()) area = positions(S.scale, S.key, 'whole').list[0];
   pat = pattern(S.prac, S.scale, S.key, area, seed);
+  // a drill in parts (each inversion, string pair, string): play and show one part, or all of them
+  if (PR[S.prac]?.sections) {
+    const parts = [];
+    for (const g of pat.groups) { if (g.label || !parts.length) parts.push({ name: g.label || '', groups: [] }); parts[parts.length - 1].groups.push(g); }
+    pat.parts = parts.map((x) => x.name);
+    const i = S.sec[S.prac] ?? 0;
+    if (i !== 'all' && parts[i]) pat.groups = parts[i].groups;
+    else if (i !== 'all') S.sec[S.prac] = 0;
+  }
   cachedSeq = null;
 }
 const rootName = () => T.noteName(data.root, true);
@@ -166,9 +176,19 @@ function drawNeck() {
   if (numHint) line.forEach((x, i) => { if (x.note) { const k = x.note.string + ':' + x.note.fret; tags.set(k, tags.has(k) ? tags.get(k) + ',' + (i + 1) : String(i + 1)); } });
   const isLit = (n) => !!lit && lit.some((l) => l.string === n.string && l.fret === n.fret);
   const stepNotes = isCh() && steps ? (steps[S.ch.step]?.notes || []) : null;
-  let dots = (stepNotes || area.notes).map((n) => {
+  // the drill's own notes: a climb shows only those (the rest of the scale stays faint); a drill in one area dims the
+  // area's notes it doesn't use and adds any it plays outside the area (a double stop's other string). Notes struck
+  // together are joined (the rungs of a ladder).
+  const D = drillNotes();
+  let base = stepNotes || area.notes;
+  if (D && !stepNotes) {
+    const extra = [...D.notes.values()].filter((n) => !area.notes.some((a) => a.string === n.string && a.fret === n.fret));
+    base = isClimb() ? [...D.notes.values()] : area.notes.concat(extra);
+  }
+  const unused = (k) => !!D && !stepNotes && !isClimb() && D.notes.size < area.notes.length && !D.notes.has(k);
+  let dots = base.map((n) => {
     const k = n.string + ':' + n.fret;
-    return { string: n.string, fret: n.fret, cls: role(n.iv), ring: semi(n.iv) === 0, lit: isLit(n), tag: tags.get(k), dim: (numHint || crTags) && !tags.has(k),
+    return { string: n.string, fret: n.fret, cls: role(n.iv), ring: semi(n.iv) === 0, lit: isLit(n), tag: tags.get(k), dim: ((numHint || crTags) && !tags.has(k)) || unused(k),
       label: labels === 'iv' || labels === 'root' ? T.prettyIv(n.iv) : labels === 'note' ? noteOf(n.iv) : '', root: semi(n.iv) === 0 };
   });
   // continuous: the note that just changed is marked, and where it came from shows as a hollow ring
@@ -199,12 +219,23 @@ function drawNeck() {
   // the rest of the scale, faint, all over the neck
   const ghosts = [];
   ghosts.push(...was);
-  if ((!area.whole || stepNotes) && labels !== 'none') {
+  if ((!area.whole || stepNotes || isClimb()) && labels !== 'none') {
     const pcs = new Set(curIvs().map(semi));
     for (let s = 1; s <= 6; s++) for (let f = 0; f <= to; f++) { const r = ((F.OPEN[s] + f - keyNow()) % 12 + 12) % 12; if (pcs.has(r) && (labels !== 'root' || r === 0)) ghosts.push({ string: s, fret: f, cls: r === 0 ? 'r' : 'x' }); }
   }
   const showWin = !area.whole && (!stepNotes || WK[S.ch.w].usesArea);
-  box.innerHTML = neck({ dir: v ? 'v' : 'h', from, to, win: showWin ? area.win : null, ghosts, dots });
+  box.innerHTML = neck({ dir: v ? 'v' : 'h', from, to, win: showWin && !isClimb() ? area.win : null, ghosts, dots, links: D && !stepNotes ? D.links : [], thin: !isClimb() });
+}
+// every note the drill plays (by string:fret) and the groups struck together
+function drillNotes() {
+  if (isCh() || isCont() || S.mode === 'numbers' || !pat?.groups?.length) return null;
+  const notes = new Map(), links = [], seen = new Set();
+  for (const n of pat.groups.flat()) {
+    if (!n) continue;
+    for (const x of n.both || [n]) if (x.iv) notes.set(x.string + ':' + x.fret, x);
+    if (n.both) { const k = n.both.map((x) => x.string + ':' + x.fret).join('|'); if (!seen.has(k)) { seen.add(k); links.push(n.both); } }
+  }
+  return notes.size ? { notes, links } : null;
 }
 
 // ---------- sound: metronome, guide, drone ----------
@@ -509,6 +540,7 @@ function practiceBlock() {
         <select id="dPrac">${isClimb() ? '<option value="" selected>Drills in one area…</option>' : ''}${CATS.filter(([c]) => c !== 'climb').map(([c, cl]) => { const ps = list.filter((x) => x.cat === c); return ps.length ? `<optgroup label="${cl}">${ps.map((x) => opt(x.id, (isBest(S.scale, x.id) ? '★ ' : '') + x.name, S.prac)).join('')}</optgroup>` : ''; }).join('')}</select>
         <button id="dPrNext" aria-label="Next drill">▶</button></div>
       ${climbs.length ? `<label class="climbsel"><span>Climbing the neck</span><select id="dClimb">${isClimb() ? '' : '<option value="" selected>Pick a climb…</option>'}${climbs.map((x) => opt(x.id, (isBest(S.scale, x.id) ? '★ ' : '') + x.name, S.prac)).join('')}</select></label>` : ''}
+      ${pat.parts?.length > 1 ? `<div class="chips secs">${pat.parts.map((nm, i) => `<button data-sec="${i}" class="${(S.sec[p.id] ?? 0) === i ? 'on' : ''}">${esc(nm[0].toUpperCase() + nm.slice(1))}</button>`).join('')}<button data-sec="all" class="${S.sec[p.id] === 'all' ? 'on' : ''}">All</button></div>` : ''}
       ${drillText(p)}
       ${isBest(S.scale, p.id) ? '<p class="star">★ One of the best drills for this scale.</p>' : ''}
     </div>`;
@@ -1009,6 +1041,7 @@ function bind() {
   on('dPrPrev', 'onclick', () => flickPrac(-1));
   on('dPrNext', 'onclick', () => flickPrac(1));
   on('dPrac', 'onchange', (e) => { if (!e.target.value) return; S.prac = e.target.value; seed = Math.random(); redo(); });
+  $app.querySelectorAll('[data-sec]').forEach((b) => (b.onclick = () => { S.sec[S.prac] = b.dataset.sec === 'all' ? 'all' : Number(b.dataset.sec); redo(); }));
   on('dClimb', 'onchange', (e) => { if (!e.target.value) return; S.prac = e.target.value; seed = Math.random(); redo(); });
   // transport
   on('dGo', 'onclick', () => { if (run) stopRun(); else { changed(); startRun(); } render(); });
