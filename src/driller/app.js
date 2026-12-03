@@ -9,7 +9,7 @@ import * as A from '../audio.js';
 import { esc } from '../fundamentals/core.js';
 import { GROUPS, ORDER, BY, TIPS, RATING, stars, nameOf, ivsOf, ivForNumber, semi, sizeOf, groupOf } from './data.js';
 import { AREAS, AREA_NAME, positions, positionsIvs, spell, placePitch, NECK_TOP } from './areas.js';
-import { PR, CATS, practicesFor, isBest, pattern, example, hiddenPents, TWISTS, SUITS, suitsFor, CS_VOICINGS, scaleChords } from './practice.js';
+import { PR, CATS, practicesFor, drillStars, drillRating, isBest, pattern, example, hiddenPents, TWISTS, SUITS, suitsFor, CS_VOICINGS, scaleChords } from './practice.js';
 import { chordOf } from './data.js';
 import { CHORD_LIST, CHORD_NAME, chordIvs, WK, workoutsFor, chordExample, progName } from './chords.js';
 import { spellRoot } from '../fundamentals/core.js';
@@ -549,17 +549,17 @@ function practiceBlock() {
   const list = practicesFor(S.scale), p = PR[S.prac], climbs = list.filter((x) => x.cat === 'climb'), chs = list.filter((x) => x.cat === 'chscale');
   return `
     <div class="prac">
-      <b class="pname">${isBest(S.scale, p.id) ? '★ ' : ''}${esc(p.name)}</b>
+      <b class="pname">${esc(p.name)} <span class="dstars">${drillStars(S.scale, p.id)}</span></b>
       <div class="flick"><button id="dPrPrev" aria-label="Previous drill">◀</button>
-        <select id="dPrac">${isClimb() || isChScale() ? '<option value="" selected>Drills in one area…</option>' : ''}${CATS.filter(([c]) => c !== 'climb' && c !== 'chscale').map(([c, cl]) => { const ps = list.filter((x) => x.cat === c); return ps.length ? `<optgroup label="${cl}">${ps.map((x) => opt(x.id, (isBest(S.scale, x.id) ? '★ ' : '') + x.name, S.prac)).join('')}</optgroup>` : ''; }).join('')}</select>
+        <select id="dPrac">${isClimb() || isChScale() ? '<option value="" selected>Drills in one area…</option>' : ''}${CATS.filter(([c]) => c !== 'climb' && c !== 'chscale').map(([c, cl]) => { const ps = list.filter((x) => x.cat === c); return ps.length ? `<optgroup label="${cl}">${ps.map((x) => opt(x.id, `${drillStars(S.scale, x.id)}  ${x.name}`, S.prac)).join('')}</optgroup>` : ''; }).join('')}</select>
         <button id="dPrNext" aria-label="Next drill">▶</button></div>
 ${isChScale() ? csOpts(p.id) : ''}
       ${pat.parts?.length > 1 ? `<div class="chips secs">${pat.parts.map((nm, i) => `<button data-sec="${i}" class="${(S.sec[p.id] ?? 0) === i ? 'on' : ''}">${esc(nm[0].toUpperCase() + nm.slice(1))}</button>`).join('')}<button data-sec="all" class="${S.sec[p.id] === 'all' ? 'on' : ''}">All</button></div>` : ''}
       ${drillText(p)}
-      ${isBest(S.scale, p.id) ? '<p class="star">★ One of the best drills for this scale.</p>' : ''}
+      <p class="star"><span class="dstars">${drillStars(S.scale, p.id)}</span> ${esc(['', 'Not much use for this scale.', 'Worth a go once the main drills are solid.', 'A useful drill for this scale.', 'One of the main drills for this scale.', 'One of the best drills for this scale: start here.'][drillRating(S.scale, p.id)])}</p>
       <div class="more">
-      ${climbs.length ? `<label class="climbsel"><span>Climbing the neck</span><select id="dClimb"><option value="" ${isClimb() ? '' : 'selected'}>${isClimb() ? 'Off: back to the drill' : 'Off'}</option>${climbs.map((x) => opt(x.id, (isBest(S.scale, x.id) ? '★ ' : '') + x.name, S.prac)).join('')}</select></label>` : ''}
-      ${chs.length ? `<label class="climbsel"><span>Chord scale</span><select id="dChs"><option value="" ${isChScale() ? '' : 'selected'}>${isChScale() ? 'Off: back to the drill' : 'Off'}</option>${chs.map((x) => opt(x.id, x.name, S.prac)).join('')}</select></label>` : ''}
+      ${climbs.length ? `<label class="climbsel"><span>Climbing the neck</span><select id="dClimb"><option value="" ${isClimb() ? '' : 'selected'}>${isClimb() ? 'Off: back to the drill' : 'Off'}</option>${climbs.map((x) => opt(x.id, `${drillStars(S.scale, x.id)}  ${x.name}`, S.prac)).join('')}</select></label>` : ''}
+      ${chs.length ? `<label class="climbsel"><span>Chord scale</span><select id="dChs"><option value="" ${isChScale() ? '' : 'selected'}>${isChScale() ? 'Off: back to the drill' : 'Off'}</option>${chs.map((x) => opt(x.id, `${drillStars(S.scale, x.id)}  ${x.name}`, S.prac)).join('')}</select></label>` : ''}
       </div>
     </div>`;
 }
@@ -655,7 +655,7 @@ function gamePanel() {
       <div class="dl"><div><i>Scale</i><b class="big">${esc(titleOf())}</b></div>${lock('scale')}</div>
       <div class="dl"><div><i>Key</i><b>${esc(rootName())}</b></div>${lock('key')}</div>
       <div class="dl"><div><i>Where</i><b>${esc(area.title)}</b><span>${esc(area.sub)}</span></div>${lock('area')}</div>
-      <div class="dl"><div><i>Drill</i><b>${isBest(S.scale, p.id) ? '★ ' : ''}${esc(p.name)}</b></div>${lock('prac')}</div>
+      <div class="dl"><div><i>Drill</i><b>${esc(p.name)} <span class="dstars">${drillStars(S.scale, p.id)}</span></b></div>${lock('prac')}</div>
       ${twist ? `<div class="twist">${esc(twist)}</div>` : ''}
     </div>
     <div class="row"><button id="gDeal" class="go deal-b">Deal ⟳</button></div>
@@ -725,7 +725,7 @@ function contPanel() {
       ${switchBlock(id)}
       ${nb.length ? `<p><b>One note away</b></p><ul class="nb1">${nb.map((x) => `<li>${esc(CT.changeText(x.ch, noteOf))} <span>→ ${esc(nameOf(x.id))}</span></li>`).join('')}</ul>` : ''}
     </div>
-    <div class="things"><b>Things to play</b><ul>${list.map((p) => `<li><button data-what="${p.id}" class="${isBest(id, p.id) ? 'best' : ''}">${isBest(id, p.id) ? '★ ' : ''}${esc(p.name)}</button></li>`).join('')}</ul></div>
+    <div class="things"><b>Things to play</b><ul>${list.map((p) => `<li><button data-what="${p.id}" class="${drillRating(id, p.id) >= 4 ? 'best' : ''}">${esc(p.name)} <span class="dstars">${drillStars(id, p.id)}</span></button></li>`).join('')}</ul></div>
     <div class="menus">
       <label class="k"><span>Key</span><select id="dKey">${keyOpts()}</select></label>
       <label><span>Modes</span><select id="cSet">${CT.SETS.map(([v, l]) => opt(v, l, S.cont.set)).join('')}</select></label>
@@ -1018,7 +1018,7 @@ function bind() {
   // continuous
   const mcl = $('cMcl');
   if (mcl) mcl.ontoggle = () => { S.cont.mclShut = !mcl.open; save(); };
-  $app.querySelectorAll('[data-what]').forEach((b) => (b.onclick = () => { const p = PR[b.dataset.what]; sheet(`${isBest(scId(), p.id) ? '★ ' : ''}${p.name}`, `<div class="howto">${drillText(p)}</div>`); }));
+  $app.querySelectorAll('[data-what]').forEach((b) => (b.onclick = () => { const p = PR[b.dataset.what]; sheet(`${p.name} ${drillStars(scId(), p.id)}`, `<div class="howto">${drillText(p)}</div>`); }));
   on('cCr', 'onchange', (e) => { S.cont.cr = e.target.value; crShow = null; crPhase = null; lit = null; if (run) run.cr = null; save(); render(); });
   on('cJump', 'onchange', (e) => {
     if (e.target.value === S.cont.cur) return;

@@ -412,11 +412,47 @@ export const PRACTICES = [
 ];
 export const PR = Object.fromEntries(PRACTICES.map((p) => [p.id, p]));
 
-// the drills for a scale: its best ones first (starred), then the rest in order
+// how much each drill is worth in general, 1 to 5: what teachers put first (3rds, sequences, arpeggios of the chord,
+// chord tones) above the niche ones (contrary motion, pedal on top)
+const BASE = {
+  updown: 4, rootroot: 3, anywhere: 3, skip: 3, onestring: 2,
+  g3: 4, g4: 4, thirds: 5, thirdsAlt: 2, fourths: 3, sixths: 3, cells: 3, pedal: 3, outin: 2, inout: 2, pedaltop: 2,
+  home: 4, inv: 4, triads: 4, triadsAlt: 3, sevenths: 4, ext: 3, dimarps: 3, dimtriads: 3,
+  into: 4, enclose: 3, pents: 3, m3cells: 3, bebopdown: 3,
+  dbl3: 2, dbl6: 2, dbl4: 2, oct: 2, droned: 2, wedge: 1,
+  c3nps: 3, coct: 2, cboxes: 3, carp: 3, cpair: 2, cdbl3: 3, cdbl6: 3, ctri: 3, cs3: 3, cs7: 3,
+};
+// where received wisdom puts a drill higher or lower for one scale than the general rule would
+const OVERRIDE = {
+  ionian: { cs3: 5, cs7: 5, ctri: 4, cdbl6: 4, cdbl3: 4, c3nps: 4 },
+  aeolian: { cs3: 4, cs7: 4, ctri: 4 },
+  'harm-min': { cs7: 4, cs3: 4, pedaltop: 4, c3nps: 4 },
+  'mel-min': { cs7: 4 },
+  mixolydian: { cdbl6: 4, dbl6: 3, cdbl3: 4 },
+  'min-pent': { cboxes: 5, skip: 4, cpair: 4, oct: 3 },
+  'maj-pent': { cboxes: 5, cdbl6: 3 },
+  blues: { cboxes: 5, cpair: 4 },
+  dorian: { droned: 3, c3nps: 4 },
+  phrygian: { droned: 3, pedaltop: 3 },
+  lydian: { droned: 3 },
+};
+// a drill's stars for one scale: the scale's own best drills 4 or 5 (its first two get 5), drills that suit it one
+// more than usual (up to 4), drills that don't particularly suit it one less, then the exceptions above
+export function drillRating(id, pid) {
+  if (OVERRIDE[id]?.[pid]) return OVERRIDE[id][pid];
+  const base = BASE[pid] || 3, best = TIPS[id]?.best || [];
+  const bi = best.indexOf(pid);
+  if (bi >= 0) return bi < 2 ? 5 : Math.max(4, base);
+  const su = suitsFor(pid);
+  if (su === 'all') return base;
+  if (su.includes(id)) return Math.max(base, Math.min(4, base + 1));
+  return Math.max(1, base - 1);
+}
+export const drillStars = (id, pid) => { const r = drillRating(id, pid); return '★'.repeat(r) + '☆'.repeat(5 - r); };
+
+// the drills for a scale, the highest rated first (in the menu order within a rating)
 export function practicesFor(id) {
-  const fit = PRACTICES.filter((p) => p.fits(id));
-  const best = (TIPS[id]?.best || []).filter((b) => fit.some((p) => p.id === b));
-  return [...best.map((b) => PR[b]), ...fit.filter((p) => !best.includes(p.id))];
+  return PRACTICES.filter((p) => p.fits(id)).map((p, i) => ({ p, r: drillRating(id, p.id), i })).sort((a, b) => b.r - a.r || a.i - b.i).map((x) => x.p);
 }
 export const isBest = (id, pid) => (TIPS[id]?.best || []).includes(pid);
 
