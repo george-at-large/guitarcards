@@ -342,3 +342,6 @@ button:disabled { opacity: .35; }
 .anchor .apr b { color: var(--amber); }
 .anchor .awhy { margin: 6px 0 0; padding-top: 7px; border-top: 1px solid rgba(240, 180, 80, 0.2); line-height: 1.4; }
 .anchor .awhy b { color: var(--amber); margin-right: 4px; }
+.suits { margin: 0; color: var(--muted); font-size: 13.5px; }
+.suits > b { color: var(--soft); }
+.suits b.here { color: var(--amber); font-weight: 600; }

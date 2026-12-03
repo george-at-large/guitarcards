@@ -9,7 +9,7 @@ import * as A from '../audio.js';
 import { esc } from '../fundamentals/core.js';
 import { GROUPS, ORDER, BY, TIPS, RATING, stars, nameOf, ivsOf, ivForNumber, semi, sizeOf, groupOf } from './data.js';
 import { AREAS, AREA_NAME, positions, positionsIvs, spell, placePitch, NECK_TOP } from './areas.js';
-import { PR, CATS, practicesFor, isBest, pattern, example, hiddenPents, TWISTS } from './practice.js';
+import { PR, CATS, practicesFor, isBest, pattern, example, hiddenPents, TWISTS, SUITS, suitsFor } from './practice.js';
 import { chordOf } from './data.js';
 import { CHORD_LIST, CHORD_NAME, chordIvs, WK, workoutsFor, chordExample, progName } from './chords.js';
 import { spellRoot } from '../fundamentals/core.js';
@@ -382,12 +382,20 @@ const formula = () => `<div class="form">${curIvs().map((iv) => `<span class="${
 const nameSemis = (x) => { const n = T.transposeSemis(data.root, x); return T.noteName(Math.abs(n.acc) > 1 ? T.enharmonic(n) : n, true); };
 const STR = { 6: 'low E', 5: 'A', 4: 'D', 3: 'G', 2: 'B', 1: 'high E' };
 // a drill in words: what to do, an example in this key (degrees, then the notes), the notes it refers to, and why
+// which scales this drill suits, the one on screen highlighted, and why
+function suitsHTML(pid) {
+  const l = suitsFor(pid), why = SUITS[pid]?.[1] || '';
+  if (l !== 'all' && !l.length) return '';
+  const nm = (id) => nameOf(id).replace(/ \(.*\)$/, '');
+  const names = l === 'all' ? '' : l.map((id) => (id === scId() ? `<b class="here">${esc(nm(id))}</b>` : esc(nm(id)))).join(', ');
+  return `<p class="suits"><b>Best for:</b> ${names ? `${names}. ` : ''}${esc(why)}</p>`;
+}
 function drillText(p, why = true) {
   const ex = example(p.id, scId()), info = infoFor(p.id);
   const more = (g) => (ex.length > 1 || g.length >= 5 ? ' …' : '');
   const exHTML = ex ? `<p class="ex"><span>Example in ${esc(titleOf())}, from the root</span><b>${esc(ex.map((g) => g.map((n) => n.lab).join(' ')).join(' · '))}${more(ex[0])}</b><i>${esc(ex.map((g) => g.map((n) => (n.iv ? noteOf(n.iv) : nameSemis(n.semis))).join(' ')).join(' · '))}${more(ex[0])}</i></p>` : '';
-  if (p.id === 'pents') return `<p class="desc">${esc(p.how)}</p>${pentsBlock()}${why && p.why ? `<p class="why"><b>Why:</b> ${esc(p.why)}</p>` : ''}`;
-  return `<p class="desc">${esc(p.how)}</p>${exHTML}${info ? `<p class="info">${esc(info)}</p>` : ''}${why && p.why ? `<p class="why"><b>Why:</b> ${esc(p.why)}</p>` : ''}`;
+  if (p.id === 'pents') return `<p class="desc">${esc(p.how)}</p>${pentsBlock()}${why && p.why ? `<p class="why"><b>Why:</b> ${esc(p.why)}</p>` : ''}${suitsHTML(p.id)}`;
+  return `<p class="desc">${esc(p.how)}</p>${exHTML}${info ? `<p class="info">${esc(info)}</p>` : ''}${why && p.why ? `<p class="why"><b>Why:</b> ${esc(p.why)}</p>` : ''}${suitsHTML(p.id)}`;
 }
 // the pentatonics hidden in a scale, the way jazz players use them over its chord (pentatonic superimposition):
 // what each one adds over the chord (in chord terms: 9, 11, 13, ♯11, ♭9 …), the rule of thumb for the chord, and

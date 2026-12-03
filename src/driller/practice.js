@@ -4,7 +4,7 @@
 // the diminished scales, and so on.
 import * as T from '../theory.js';
 import * as F from '../fretboard.js';
-import { TIPS, sizeOf, pcsOf, ivsOf, chordOf, semi } from './data.js';
+import { TIPS, ORDER, sizeOf, pcsOf, ivsOf, chordOf, semi } from './data.js';
 
 export const CATS = [
   ['runs', 'Runs'],
@@ -200,3 +200,40 @@ export const TWISTS = [
   'Sing each note before you play it.',
   'Economy picking: sweep across each string change.',
 ];
+
+// which scales each drill suits, as a teacher would say it: extra scales on top of the ones whose best drills list it
+// (TIPS[id].best), and why. 'all' means any scale.
+export const SUITS = {
+  updown: ['all', 'Any scale: it’s the first thing to do with a new scale or shape.'],
+  rootroot: ['all', 'Any scale you’re still learning: starting and ending on the root keeps home in your ear.'],
+  anywhere: ['all', 'Any scale once the shape is under your fingers: it stops you always starting on the root.'],
+  skip: [[], 'Pentatonics above all: with two notes per string, skipping strings comes naturally and sounds wide and open.'],
+  g3: [[], 'Seven-note scales and pentatonics. It’s the classic rock and metal sequence, so it suits the darker minors: Phrygian, harmonic minor, Phrygian dominant.'],
+  g4: [[], 'The standard sequence for major, Mixolydian and the pentatonics. In the diminished scales it outlines their repeating shape.'],
+  thirds: [['mixolydian', 'lydian', 'lyd-dom'], 'Any seven-note scale: 3rds are how its chords are built, so this is where the harmony lives. In a pentatonic the “3rds” are wider and more open.'],
+  thirdsAlt: [['ionian', 'dorian', 'mixolydian', 'aeolian', 'mel-min', 'harm-min'], 'The same scales as plain 3rds: the major modes, melodic and harmonic minor. The zigzag sounds more like a melody.'],
+  fourths: [['min-pent', 'maj-pent', 'dorian', 'mixolydian', 'lydian', 'dom-pent'], 'Modal scales and pentatonics: 4ths give the open, modern quartal sound of modal jazz (McCoy Tyner), and they sit across the strings at the same fret.'],
+  sixths: [['ionian', 'mixolydian', 'maj-pent', 'dorian', 'aeolian', 'harm-min'], 'Major, Mixolydian and the major pentatonic above all: 6ths are the sweet double stops of soul, country and Motown (Steve Cropper, Curtis Mayfield). In harmonic minor they sound classical. In the altered and diminished scales the 6ths come out uneven and less tuneful.'],
+  cells: [['dorian', 'lyd-dom'], 'The jazz scales, melodic minor and its modes most of all: 1‑2‑3‑5 cells from each degree are the Coltrane sound, and in the altered scale they spell out the tensions.'],
+  pedal: [[], 'The modes with one special note (Dorian’s 6, Lydian’s ♯4, Phrygian’s ♭2): against the held root you hear exactly what that note does.'],
+  home: [[], 'Scales whose own chord is unusual (7♯5, maj7♯5, m6, 9): learn the chord inside the scale before running it.'],
+  inv: [[], 'Scales you play over one chord, above all the ii–V–I scales: knowing the chord from every tone is how you land on chord tones.'],
+  triads: [[], 'Seven-note scales whose triads are the sound: Phrygian (i and ♭II), harmonic minor, whole tone (augmented triads), melodic minor.'],
+  triadsAlt: [[], 'The Lydian family: the triads on 1 and 2 (C and D in C Lydian) are the triad pair that spells the whole mode.'],
+  sevenths: [[], 'Seven-note scales in jazz: they give every chord of the key, so you learn the harmony with the scale.'],
+  ext: [[], 'Lydian and the melodic minor modes: the extended arpeggio runs up through the 9, ♯11 and 13 that make their sound.'],
+  dimarps: [[], 'The two diminished scales: each is two °7 arpeggios a step apart.'],
+  dimtriads: [[], 'The diminished scales: four major triads a minor 3rd apart, the bright way into a symmetrical scale.'],
+  into: [[], 'Bebop, dominant and minor ii–V scales: approaching chord tones from a step away is how jazz lines land.'],
+  enclose: [[], 'Bebop and dominant scales: enclosures surround a chord tone from above and below, the core bebop move.'],
+  pents: [[], 'Dorian, Lydian, Aeolian and altered: each hides two or three pentatonics, which sound more modern than the scale run straight.'],
+  m3cells: [[], 'The diminished scales: they repeat every minor 3rd, so one cell moved up three frets stays in the scale.'],
+  bebopdown: [[], 'The three bebop scales: descending from a chord tone on the beat, the chord tones keep landing on the beat.'],
+};
+// the scales a drill suits, in menu order (or 'all')
+export function suitsFor(pid) {
+  const s = SUITS[pid];
+  if (s && s[0] === 'all') return 'all';
+  const ids = new Set([...(s ? s[0] : []), ...ORDER.filter((id) => isBest(id, pid))]);
+  return ORDER.filter((id) => ids.has(id));
+}
