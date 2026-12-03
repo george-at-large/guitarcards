@@ -357,3 +357,5 @@ button:disabled { opacity: .35; }
 .prac .more .climbsel, .prac .more select { width: 100%; }
 .dstars { color: var(--amber); font-family: system-ui, sans-serif; font-size: 0.78em; font-weight: 400; letter-spacing: 0.02em; white-space: nowrap; }
 .prac .star { color: var(--soft); font-weight: 400; font-size: 13.5px; margin: 0; }
+.rand { flex: none; }
+.randnote { flex: 1; align-self: center; color: var(--muted); }

@@ -341,6 +341,28 @@ function syncDrone() {
   if (want != null) { A.unlockAudio(); A.startDrone(want, fifth); }
 }
 
+
+// ---------- random: scales and keys in proportion to how often they come up ----------
+// a scale's weight from its stars (a five-star scale comes up about fourteen times as often as a one-star one)
+const SCALE_W = [0, 0.5, 1, 2.5, 4.5, 7];
+// how common each key is on the guitar, by the scale's root (C = 0): major-type scales favour the open-string keys
+// G, C, D, A, E; minor-type scales A, E, D, B, G
+const KEY_W = {
+  major: [9, 1, 9, 3, 7, 5, 1, 10, 2, 8, 4, 2],
+  minor: [5, 2, 8, 1, 10, 3, 4, 6, 1, 10, 2, 6],
+};
+function randomScaleKey() {
+  const pick = (items, w) => { let t = Math.random() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < items.length; i++) { t -= w[i]; if (t <= 0) return items[i]; } return items[items.length - 1]; };
+  // never the same scale and key twice running
+  for (let tries = 0; tries < 20; tries++) {
+    const scale = pick(ORDER, ORDER.map((id) => SCALE_W[RATING[id]?.[0] || 1]));
+    const minor = ivsOf(scale).some((iv) => iv === 'b3' || iv === '#9') && !ivsOf(scale).includes('3');
+    const key = pick([...Array(12).keys()], KEY_W[minor ? 'minor' : 'major']);
+    if (scale !== S.scale || key !== S.key) return { scale, key };
+  }
+  return { scale: S.scale, key: (S.key + 7) % 12 };
+}
+
 // ---------- game ----------
 function deal() {
   const g = S.game, L = g.locks;
@@ -597,6 +619,7 @@ function drillPanel() {
       <label class="k"><span>Key</span><select id="dKey">${keyOpts()}</select></label>
       <label><span>Scale</span><select id="dScale">${scaleOpts()}</select></label>
     </div>
+    <div class="row"><button id="dRand" class="sm rand">Random scale and key</button><span class="small randnote">Common scales and keys come up more often.</span></div>
     ${where()}
     ${practiceBlock()}
     ${transport()}`;
@@ -1014,6 +1037,7 @@ function bind() {
   }));
   on('dKey', 'onchange', (e) => { S.key = Number(e.target.value); redo(); });
   on('dScale', 'onchange', (e) => { S.scale = e.target.value; redo(); });
+  on('dRand', 'onclick', () => { const r = randomScaleKey(); S.scale = r.scale; S.key = r.key; seed = Math.random(); redo(); });
   on('dArea', 'onchange', (e) => { if (isCh()) S.ch.area = e.target.value; else if (isCont()) S.cont.area = e.target.value; else S.area = e.target.value; redo(); });
   // continuous
   const mcl = $('cMcl');
