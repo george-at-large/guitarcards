@@ -5,12 +5,15 @@
 import * as T from '../theory.js';
 import * as F from '../fretboard.js';
 import { TIPS, ORDER, sizeOf, pcsOf, ivsOf, chordOf, semi } from './data.js';
+import { positions } from './areas.js';
 
 export const CATS = [
   ['runs', 'Runs'],
   ['seq', 'Sequences'],
   ['arp', 'Arpeggios'],
   ['voc', 'Vocabulary'],
+  ['two', 'Two at once'],
+  ['climb', 'Climbing the neck'],
 ];
 const CHROM = ['1', '♭2', '2', '♭3', '3', '4', '♯4', '5', '♭6', '6', '♭7', '7'];
 // a group can carry a label (Strings 6 & 4, into ♭3) and a direction (up or down), shown with the pattern
@@ -32,6 +35,75 @@ export function hiddenPents(id) {
 }
 const isBebop = (id) => id.startsWith('bebop');
 const isDim = (id) => id.startsWith('dim-');
+
+// two notes played together (a double stop): { both: [low, high] } plus the low note's own fields, so code that reads
+// one note still works. On the neck they need two different strings, the low note on the thicker one, within a
+// stretch of four frets; the fingering is found near the area (gap: the string distance that's usual for this interval)
+function dyad(a, b, win, gap) {
+  if (!a || !b) return null;
+  if (!win) return { ...a, both: [a, b] };
+  const spots = (n) => { const o = []; for (let s = 6; s >= 1; s--) { const f = n.midi - F.OPEN[s]; if (f >= 0 && f <= 19 && f >= win.lo - 2 && f <= win.hi + 2) o.push({ ...n, string: s, fret: f }); } return o; };
+  let best = null;
+  for (const x of spots(a)) for (const y of spots(b)) {
+    if (y.string >= x.string) continue;
+    const fr = [x.fret, y.fret].filter((f) => f > 0), span = fr.length > 1 ? Math.abs(fr[0] - fr[1]) : 0;
+    if (span > 3) continue;
+    const out = Math.max(0, win.lo - Math.min(x.fret, y.fret)) + Math.max(0, Math.max(x.fret, y.fret) - win.hi);
+    const cost = Math.abs(x.string - y.string - gap) * 2 + span + out * 1.5 + (x.string - y.string > 3 ? 5 : 0);
+    if (!best || cost < best.cost) best = { cost, x, y };
+  }
+  return best ? { ...best.x, both: [best.x, best.y] } : null;
+}
+// a list of pairs as double stops, each held for two counts, up then back down
+const together = (pairs, win, gap) => {
+  const up = pairs.map(([a, b]) => dyad(a, b, win, gap)).filter(Boolean).map((d) => tag([d, null], null, 'up'));
+  return up.concat([...up].reverse().slice(1).map((g) => tag([...g], null, 'down')));
+};
+// the lowest root with its octave in the area, and that octave
+const octaveSpan = (P) => { for (const i of rootIdx(P)) { const j = P.findIndex((n) => n.midi === P[i].midi + 12); if (j > i) return [i, j]; } return null; };
+
+// ---------- climbing the neck: whole-neck patterns, independent of the area ----------
+// every note of the scale from the low E up, as { midi, iv }
+const scaleMidis = (id, rel) => { const out = []; for (let m = 40; m <= 88; m++) { const iv = ivsOf(id).find((x) => semi(x) === rel({ midi: m })); if (iv) out.push({ midi: m, iv }); } return out; };
+const lowRoot = (S) => S.findIndex((x) => semi(x.iv) === 0);
+// pitches laid k to a string from the low E upwards (the diagonal); stops past fret 19
+function perString(pitches, k) {
+  const out = []; let s = 6, j = 0;
+  for (const x of pitches) {
+    if (j === k) { s--; j = 0; }
+    if (s < 1) break;
+    const f = x.midi - F.OPEN[s];
+    if (f < 0 || f > 19) break;
+    out.push({ ...x, string: s, fret: f }); j++;
+  }
+  return out;
+}
+const byString = (notes, dir) => { const out = []; let cur = null; for (const n of notes) { if (!cur || cur.s !== n.string) { cur = { s: n.string, g: tag([], null, dir) }; out.push(cur.g); } cur.g.push(n); } return out; };
+const climbUpDown = (notes) => [...byString(notes, 'up'), ...byString([...notes].reverse().slice(1), 'down')];
+// two octaves from the root: the plain version used for the examples
+const twoOct = (P) => { const r = rootIdx(P)[0] ?? 0; const e = P.findIndex((n) => n.midi === P[r].midi + 24); return P.slice(r, e > r ? e + 1 : undefined); };
+// a chord of scale notes on given strings (low string first), with the frets close together
+function grip(xs, strings) {
+  const notes = xs.map((x, i) => ({ ...x, string: strings[i], fret: x.midi - F.OPEN[strings[i]] }));
+  if (notes.some((n) => n.fret < 0 || n.fret > 19)) return null;
+  const fr = notes.map((n) => n.fret).filter((f) => f > 0);
+  if (fr.length > 1 && Math.max(...fr) - Math.min(...fr) > 4) return null;
+  return { ...notes[0], both: notes };
+}
+// shapes up a string set: from each scale note (as the lowest voice, on the lowest string), the voices `steps` scale
+// steps above it, one per string, held for two counts; up the neck to fret 15, then back
+function ladder(S, steps, strings) {
+  const up = [];
+  for (let i = 0; i < S.length; i++) {
+    const xs = steps.map((k) => S[i + k]);
+    if (xs.some((x) => !x)) break;
+    const g = grip(xs, strings);
+    if (!g) continue;
+    if (Math.max(...g.both.map((n) => n.fret)) > 15) break;
+    up.push(tag([g, null], null, 'up'));
+  }
+  return up.concat([...up].reverse().slice(1).map((g) => tag([...g], null, 'down')));
+}
 
 export const PRACTICES = [
   { id: 'updown', cat: 'runs', name: 'Up and down', how: 'Start on the lowest note in the shape and play every note up to the highest one. Then turn round and play them all back down to the lowest note.', why: 'It teaches you the shape and the sound of the scale. Every other drill builds on it.',
@@ -137,6 +209,113 @@ export const PRACTICES = [
       }
       return out;
     } },
+  { id: 'outin', cat: 'seq', name: 'Outside in (contrary motion)', how: 'Two lines moving towards each other. Play the lowest root in the shape, then the root an octave up, then the next note up from the bottom, then the next note down from the top, and so on: low, high, low, high, closing in until the two lines meet in the middle. Then go back out the same way until you’re on the two roots again.', why: 'Contrary motion: one line climbs while the other falls. It breaks the habit of running up and down, and trains big, controlled leaps across the strings.',
+    fits: (id) => sizeOf(id) >= 5, gen: ({ P }) => {
+      const sp = octaveSpan(P); if (!sp) return [];
+      let [i, j] = sp; const seq = [];
+      while (i < j) { seq.push(P[i], P[j]); i++; j--; }
+      if (i === j) seq.push(P[i]);
+      return [...chunk(seq, 8, 'in'), ...chunk([...seq].reverse(), 8, 'out')];
+    } },
+  { id: 'inout', cat: 'seq', name: 'Inside out (contrary motion)', how: 'Start on a root in the middle of the shape. Play the note above it, then the note below it, then two above, then two below, fanning out further each time, until you reach the top and bottom of the shape. Then fan back in to the root.', why: 'The same contrary motion from the other end: the line spreads out from home, so every note is heard against where you started.',
+    fits: () => true, gen: ({ P }) => {
+      const r = rootIdx(P); if (!r.length) return [];
+      const mid = r.sort((a, b) => Math.abs(a - P.length / 2) - Math.abs(b - P.length / 2))[0];
+      const seq = [P[mid]];
+      for (let k = 1; mid + k < P.length || mid - k >= 0; k++) { if (P[mid + k]) seq.push(P[mid + k]); if (P[mid - k]) seq.push(P[mid - k]); }
+      return [...chunk(seq, 8, 'out'), ...chunk([...seq].reverse(), 8, 'in')];
+    } },
+  { id: 'pedaltop', cat: 'seq', name: 'Pedal on top', how: 'The pedal drill turned upside down. Keep coming back to the highest root in the shape: play it, then the note below it, then the root again, then the next note down, and so on down to the bottom of the shape. Then climb back up the same way.', why: 'It’s the Bach and neoclassical sound (Malmsteen, Van Halen): the top note holds still while the line moves underneath it. Great for picking across strings.',
+    fits: () => true, gen: ({ P }) => {
+      const r = rootIdx(P); const t = r.length ? r[r.length - 1] : P.length - 1;
+      const down = P.slice(0, t).reverse().map((n) => tag([P[t], n], null, 'down'));
+      return down.concat([...down].reverse().slice(1).map((g) => tag([...g], null, 'up')));
+    } },
+  { id: 'onestring', cat: 'climb', name: 'Along one string', how: 'Play the scale on a single string. Start on the lowest note of the shape on the low E string and climb the scale up that string for an octave, sliding or shifting your hand, then come back down. Do the same on each string in turn.', why: 'Shapes keep you in one place; one string shows you the scale as a line of steps along the neck, the way a sitar or a singer thinks of it (McLaughlin practises this way). It joins up the positions.',
+    fits: () => true, gen: ({ P, notes, rel, id, win }) => {
+      const ivOf = (m) => ivsOf(id).find((iv) => semi(iv) === rel({ midi: m }));
+      if (!win) { const sp = octaveSpan(P); if (!sp) return upThenDown(P); return upThenDown(P.slice(sp[0], sp[1] + 1)); }
+      const out = [];
+      for (let s = 6; s >= 1; s--) {
+        const here = notes.filter((n) => n.string === s).sort((a, b) => a.fret - b.fret);
+        if (!here.length) continue;
+        // an octave up the string from the shape's lowest note on it; high on the neck, an octave down to its highest
+        const along = (f0, d) => { const run = []; for (let f = f0; f >= 0 && f <= 19 && run.length <= sizeOf(id); f += d) { const m = F.OPEN[s] + f; if (ivOf(m)) run.push({ string: s, fret: f, midi: m, iv: ivOf(m) }); } return run.length > sizeOf(id) ? run : null; };
+        let run = null;
+        for (const n of here) { run = along(n.fret, 1); if (run) break; }
+        if (!run) for (const n of [...here].reverse()) { const d = along(n.fret, -1); if (d) { run = d.reverse(); break; } }
+        if (!run) continue;
+        out.push(tag(run, `string ${s}`, 'up'), tag([...run].reverse().slice(1), null, 'down'));
+      }
+      return out;
+    } },
+  { id: 'dbl3', cat: 'two', name: '3rds together', how: 'Play each 3rd of the scale as a two-note chord: a note and the note two steps above it, struck together, usually on neighbouring strings. Move up one note and play the next 3rd. Go to the top of the shape and back down. Let each pair ring.', why: 'Harmonised 3rds are the sweetest double stops: the sound of R&B and soul rhythm fills (Hendrix, Curtis Mayfield), and the start of chord-melody playing.',
+    fits: (id) => sizeOf(id) === 7, gen: ({ P, win }) => together(slide(P, [0, 2]), win, 1) },
+  { id: 'dbl6', cat: 'two', name: '6ths together', how: 'Play each 6th of the scale as a two-note chord: a note and the note five steps above it, struck together with one string between them (pick the low note and pluck the high one with a finger, or mute the middle string). Move up one note and play the next 6th. Go to the top of the shape and back down.', why: 'The classic soul, country and Motown double stop (Steve Cropper, Curtis Mayfield, Jimi on “Little Wing”). 6ths sound full and sweet, and slide easily from one to the next.',
+    fits: (id) => sizeOf(id) === 7, gen: ({ P, win }) => together(slide(P, [0, 5]), win, 2) },
+  { id: 'dbl4', cat: 'two', name: '4ths together', how: 'Play each 4th of the scale as a two-note chord on neighbouring strings, struck together: a note and the note three steps above it. Most are one finger barring two strings at the same fret. Move up one note and play the next. Go to the top of the shape and back down.', why: 'Open, modern and modal: the quartal sound of McCoy Tyner and modal jazz, and of a lot of rock riffs. One finger across two strings makes them quick to move.',
+    fits: (id) => sizeOf(id) === 7, gen: ({ P, win }) => together(slide(P, [0, 3]), win, 1) },
+  { id: 'oct', cat: 'two', name: 'Octaves', how: 'Play each note of the scale with its octave above it, struck together, with one string between them: first finger on the low note, third or fourth on the high one, the middle string muted by the first finger. Climb the scale in octaves to the top of the shape and back down.', why: 'Wes Montgomery’s octaves: a fat, singing melody sound, and the quickest way to see the same note in two places on the neck.',
+    fits: () => true, gen: ({ P, win }) => together(P.map((n) => [n, P.find((m) => m.midi === n.midi + 12)]).filter(([, b]) => b), win, 2) },
+  { id: 'droned', cat: 'two', name: 'Each note against the root', how: 'Hold the root on a low string and, with it ringing, play each scale note above it on the next string up, struck together with the root: root and 2, root and 3, root and 4, and so on up to the octave. Then back down.', why: 'Every interval heard as a sound against home: the 2 rubs, the 3 is sweet, the colour note jumps out. It’s how Indian and Celtic players (and McLaughlin) hear a mode, and the start of playing over an open-string drone.',
+    fits: () => true, gen: ({ P, win }) => { const sp = octaveSpan(P); if (!sp) return []; const [i, j] = sp; return together(P.slice(i + 1, j + 1).map((n) => [P[i], n]), win, 1); } },
+  { id: 'wedge', cat: 'two', name: 'Contrary motion together', how: 'Two voices moving in opposite directions, struck together. Start with the root and the root an octave up. Then the low voice steps up while the high voice steps down: 2 with 7, 3 with 6, 4 with 5, until they meet. Then back out to the octave.', why: 'The two-voice wedge: the basis of counterpoint and of Bach on the guitar. You hear every interval in the scale shrink from an octave to a step, and your hand learns to move two fingers in opposite directions.',
+    fits: (id) => sizeOf(id) >= 5, gen: ({ P, win }) => { const sp = octaveSpan(P); if (!sp) return []; let [i, j] = sp; const pairs = []; while (i < j) { pairs.push([P[i], P[j]]); i++; j--; } return together(pairs, win, 2); } },
+  { id: 'c3nps', cat: 'climb', name: 'Diagonal: 3 notes per string', how: 'Start on the lowest root on the low E string. Play three notes of the scale on each string (four for an eight-note scale), then move to the next string up and carry on from the next note. Each string starts a little higher up the neck, so the scale climbs diagonally for two or three octaves. At the top, come back down the same way.', why: 'The standard way to cover the neck in one sweep: even picking (three notes a string), long fast runs, and it ties the positions together. Shred, fusion and Paul Gilbert’s whole style.',
+    fits: (id) => sizeOf(id) >= 5, gen: ({ P, id, rel, win }) => { if (!win) return upThenDown(twoOct(P)); const S = scaleMidis(id, rel); return climbUpDown(perString(S.slice(lowRoot(S)), sizeOf(id) >= 8 ? 4 : 3)); } },
+  { id: 'coct', cat: 'climb', name: 'Three octaves, shifting each octave', how: 'Play the first octave from the root on the low E string in one position. At the octave, shift up so the next root sits on the D string and play the second octave there. Shift again so the third root sits on the B string, and finish the third octave. Come back down the same way, shifting back at each root.', why: 'The classical way (Segovia’s scales): you change position at a fixed, musical place, the root, instead of wherever you run out of fingers. You learn exactly where each octave lives.',
+    fits: (id) => sizeOf(id) >= 5, gen: ({ P, id, rel, win }) => {
+      if (!win) return upThenDown(twoOct(P));
+      const S = scaleMidis(id, rel), r = lowRoot(S), out = [];
+      for (let k = 0; k < 3; k++) {
+        const s0 = [6, 4, 2][k], root = S[r] && S[r].midi + 12 * k, a = root - F.OPEN[s0];
+        const seg = S.filter((x) => x.midi >= root && x.midi < root + 12 + (k === 2 ? 1 : 0));
+        let cs = s0;
+        for (const x of seg) { while (cs > 1 && x.midi - F.OPEN[cs] > a + 4) cs--; const f = x.midi - F.OPEN[cs]; if (f >= 0 && f <= 19) out.push({ ...x, string: cs, fret: f }); }
+      }
+      return [...chunk(out, 8, 'up'), ...chunk([...out].reverse().slice(1), 8, 'down')];
+    } },
+  { id: 'cboxes', cat: 'climb', name: 'Shape to shape, snaking up', how: 'Play the scale up the lowest CAGED shape on the neck, then shift up into the next shape and play it down, then the next one up, and so on: up, down, up, down, through all five shapes to the top of the neck. Then snake back down the same way.', why: 'It joins the five shapes into one neck. Most players know the shapes as separate boxes; this is the drill that stops you getting stuck in one.',
+    fits: () => true, gen: ({ P, id, pc, win }) => {
+      if (!win) return upThenDown(P.slice(0, 15));
+      const L = positions(id, pc, 'caged').list;
+      const up = L.flatMap((a, i) => { const g = chunk(i % 2 ? [...a.path].reverse() : a.path, 8, i % 2 ? 'down' : 'up'); g[0].label = a.title; return g; });
+      const down = [...L].reverse().flatMap((a, i) => { const g = chunk(i % 2 ? a.path : [...a.path].reverse(), 8, i % 2 ? 'up' : 'down'); g[0].label = a.title; return g; });
+      return up.concat(down);
+    } },
+  { id: 'carp', cat: 'climb', name: 'Arpeggio diagonal', how: 'The scale’s own chord (its arpeggio), two notes on each string, from the lowest root on the low E string. Each string starts a little higher, so the arpeggio climbs the neck diagonally. At the top, come back down the same way.', why: 'Arpeggios across the neck rather than in one box: the sound of fusion and neoclassical sweeps, and the chord tones you’ll aim for anywhere on the neck.',
+    fits: () => true, gen: ({ P, id, rel, chord, win }) => { if (!win) return upThenDown(twoOct(P).filter((n) => chord.includes(semi(n.iv)))); const S = scaleMidis(id, rel).filter((x) => chord.includes(semi(x.iv))); return climbUpDown(perString(S.slice(lowRoot(S)), 2)); } },
+  { id: 'cpair', cat: 'climb', name: 'Two strings, up the neck', how: 'Use just two neighbouring strings. From the lowest root on the lower string, play three notes of the scale on it and the next three on the higher string. Then start again one scale note higher (a little further up the neck) and play the next six the same way, and so on, climbing the neck one note at a time. Come back down the same way. Then do it on the next pair of strings.', why: 'Horizontal playing: you travel along the neck instead of across it. It’s how blues and rock players move between positions (Hendrix, Gilmour), and it shows the scale as one long line rather than a box.',
+    fits: (id) => sizeOf(id) >= 5, gen: ({ P, id, rel, win }) => {
+      if (!win) return slide(twoOct(P), [0, 1, 2, 3, 4, 5]).slice(0, 2);
+      const S = scaleMidis(id, rel), out = [];
+      for (const [a, b] of [[6, 5], [4, 3], [2, 1]]) {
+        const start = S.findIndex((x) => semi(x.iv) === 0 && x.midi - F.OPEN[a] >= 0 && x.midi - F.OPEN[a] <= 7);
+        if (start < 0) continue;
+        const up = [];
+        for (let i = start; i + 5 < S.length; i++) {
+          const g = S.slice(i, i + 6).map((x, k) => { const s = k < 3 ? a : b; return { ...x, string: s, fret: x.midi - F.OPEN[s] }; });
+          if (g.some((n) => n.fret < 0)) continue;
+          if (Math.max(...g.map((n) => n.fret)) > 17) break;
+          up.push(tag(g, null, 'up'));
+        }
+        if (!up.length) continue;
+        up[0].label = `strings ${a} & ${b}`;
+        out.push(...up, ...[...up].reverse().map((g) => tag([...g].reverse(), null, 'down')));
+      }
+      return out;
+    } },
+  { id: 'cdbl3', cat: 'climb', name: '3rds up the neck (strings 2 & 1)', how: 'On the top two strings only, play each 3rd of the scale as a two-note chord (struck together), starting near the nut and moving up one scale note at a time, all the way up the neck. Then come back down.', why: 'The soul and R&B fill (Curtis Mayfield, Hendrix’s “Little Wing”), and the clearest way to see how the scale’s 3rds move along the neck.',
+    fits: (id) => sizeOf(id) === 7, gen: ({ P, id, rel, win }) => (win ? ladder(scaleMidis(id, rel), [0, 2], [2, 1]) : together(slide(P, [0, 2]), null, 1)) },
+  { id: 'cdbl6', cat: 'climb', name: '6ths up the neck (strings 3 & 1)', how: 'On the G and high E strings, play each 6th of the scale as a two-note chord, struck together with the B string muted (or pick the low note and pluck the high one with a finger). Start near the nut and move up one scale note at a time to the top of the neck, then back.', why: 'The Motown, soul and country sound (Steve Cropper on “Soul Man”): 6ths sliding up and down one string pair. It’s one of the most used double-stop moves there is.',
+    fits: (id) => sizeOf(id) === 7, gen: ({ P, id, rel, win }) => (win ? ladder(scaleMidis(id, rel), [0, 5], [3, 1]) : together(slide(P, [0, 5]), null, 2)) },
+  { id: 'ctri', cat: 'climb', name: 'Triads up the neck (strings 3‑2‑1)', how: 'On the top three strings, play the triad on each note of the scale as a chord, moving up the neck one scale note at a time: first with the root on the G string, then again with the 3rd on the bottom (1st inversion), then with the 5th on the bottom (2nd inversion). Each pass goes up the neck and back.', why: 'The harmonised scale on the top strings: the core of rhythm-guitar vocabulary (funk, reggae, indie) and of chord melody. You see every chord in the key in every inversion along the neck.',
+    fits: (id) => sizeOf(id) === 7, gen: ({ P, id, rel, win }) => {
+      if (!win) return slide(P, [0, 2, 4]).slice(0, 4).map((xs) => tag([{ ...xs[0], both: xs }, null], null, 'up'));
+      const S = scaleMidis(id, rel), out = [];
+      [[0, 2, 4, 'root position'], [2, 4, 7, '1st inversion'], [4, 7, 9, '2nd inversion']].forEach(([a, b, c, nm]) => { const g = ladder(S, [a, b, c], [3, 2, 1]); if (g[0]) g[0].label = nm; out.push(...g, [null, null]); });
+      return out;
+    } },
 ];
 export const PR = Object.fromEntries(PRACTICES.map((p) => [p.id, p]));
 
@@ -152,7 +331,7 @@ export const isBest = (id, pid) => (TIPS[id]?.best || []).includes(pid);
 export function pattern(pid, id, pc, area, seed = 0.5) {
   const P = area.path, rel = (n) => ((n.midi - pc) % 12 + 12) % 12;
   const chord = chordOf(id).map(semi);
-  const groups = (PR[pid] || PR.updown).gen({ P, notes: area.notes, chord, rel, pc, id, seed }).filter((g) => g.some(Boolean));
+  const groups = (PR[pid] || PR.updown).gen({ P, notes: area.notes, chord, rel, pc, id, seed, win: area.win }).filter((g) => g.some(Boolean));
   let info = '';
   if (pid === 'home') info = `Chord tones: ${chordOf(id).map(T.prettyIv).join(' ')}`;
   if (pid === 'pents') info = hiddenPents(id).map((x) => `minor pentatonic from the ${CHROM[(x + 9) % 12]} (= major from the ${CHROM[x]})`).join('; ');
@@ -161,7 +340,7 @@ export function pattern(pid, id, pc, area, seed = 0.5) {
 // a short example in this scale's degrees, counted up from the root (the {ex} in a description)
 // a short example: the first groups of the drill played up from the root, as [{ lab, semis }] (null for a group gap).
 // Above the octave, 2 4 6 read 9 11 13 and the root reads 8.
-const EXN = { inv: [4, 5], updown: [1, 9], rootroot: [1, 9], home: [1, 5], ext: [1, 7], bebopdown: [1, 8], pents: [1, 6], into: [2, 8], enclose: [3, 4], dimtriads: [2, 3] };
+const EXN = { c3nps: [1, 9], coct: [1, 8], cboxes: [1, 8], carp: [1, 7], cpair: [1, 8], cdbl3: [4, 1], cdbl6: [4, 1], ctri: [4, 1], outin: [1, 8], inout: [1, 8], pedaltop: [3, 2], onestring: [1, 9], dbl3: [4, 1], dbl6: [4, 1], dbl4: [4, 1], oct: [4, 1], droned: [4, 1], wedge: [4, 1], inv: [4, 5], updown: [1, 9], rootroot: [1, 9], home: [1, 5], ext: [1, 7], bebopdown: [1, 8], pents: [1, 6], into: [2, 8], enclose: [3, 4], dimtriads: [2, 3] };
 export function example(pid, id) {
   if (pid === 'skip' || pid === 'anywhere') return null;
   const ivs = ivsOf(id), P = [];
@@ -177,11 +356,11 @@ export function example(pid, id) {
   // the bebop descent from the root an octave up, named plainly (8 7 ♭7 6 …)
   if (pid === 'bebopdown') return [groups.find((g) => g[0].midi === 72).map((n) => ({ lab: n.midi === 72 ? '8' : T.prettyIv(F.simpleIv(n.iv)), semis: (n.midi - 60) % 12, iv: n.iv }))];
   const [ng, nn] = EXN[pid] || [3, 8];
-  return groups.slice(0, ng).map((g) => g.filter(Boolean).slice(0, nn).map((n) => ({ lab: lab(n), semis: (((n.midi - 60) % 12) + 12) % 12, iv: n.chrom ? n.chrom.replace('♭', 'b').replace('♯', '#') : n.iv })));
+  return groups.slice(0, ng).map((g) => g.filter(Boolean).slice(0, nn).map((n) => (n.both ? { lab: n.both.map((x, i) => (i && x.midi - n.both[0].midi >= 12 && x.midi < 84 && !/^(8|9|1[0-4])$/.test(x.iv.replace(/[b#]/g, '')) ? T.prettyIv(x.iv).replace(/\d+/, (d) => String(Number(d) + 7)) : lab(x))).join('+'), semis: (((n.midi - 60) % 12) + 12) % 12, iv: n.iv, ivs: n.both.map((x) => x.iv) } : { lab: lab(n), semis: (((n.midi - 60) % 12) + 12) % 12, iv: n.chrom ? n.chrom.replace('♭', 'b').replace('♯', '#') : n.iv })));
 }
 // the degrees of the first few groups, as text
 export function preview(groups, n = 4) {
-  const lab = (x) => (x ? (x.chrom ? `(${x.chrom})` : T.prettyIv(x.iv)) : '–');
+  const lab = (x) => (x ? (x.both ? x.both.map((y) => T.prettyIv(y.iv)).join('+') : x.chrom ? `(${x.chrom})` : T.prettyIv(x.iv)) : '–');
   return groups.slice(0, n).map((g) => g.map(lab).join(' ').replace(/^– | –( –)*$/g, '')).join(' · ') + (groups.length > n ? ' …' : '');
 }
 
@@ -228,6 +407,24 @@ export const SUITS = {
   enclose: [[], 'Bebop and dominant scales: enclosures surround a chord tone from above and below, the core bebop move.'],
   pents: [[], 'Dorian, Lydian, Aeolian and altered: each hides two or three pentatonics, which sound more modern than the scale run straight.'],
   m3cells: [[], 'The diminished scales: they repeat every minor 3rd, so one cell moved up three frets stays in the scale.'],
+  outin: [['ionian', 'dorian', 'mixolydian', 'aeolian', 'min-pent', 'maj-pent', 'harm-min', 'mel-min'], 'Any scale you know well, the everyday ones first: the major modes, the pentatonics, harmonic and melodic minor. Pentatonics make the leaps bigger and harder.'],
+  inout: [['ionian', 'dorian', 'mixolydian', 'aeolian', 'min-pent', 'maj-pent', 'blues'], 'The everyday scales: hearing each note step away from home matters most in the ones you use most.'],
+  pedaltop: [['aeolian', 'harm-min', 'phryg-dom', 'phrygian', 'ionian'], 'Harmonic minor and natural minor above all: the neoclassical sound (Bach, Malmsteen). Phrygian dominant for the darker metal version.'],
+  onestring: [['ionian', 'dorian', 'mixolydian', 'aeolian', 'phrygian', 'lydian', 'min-pent', 'maj-pent'], 'The major modes and the pentatonics first: on one string you see each mode’s pattern of whole and half steps, which is what makes it that mode.'],
+  dbl3: [['ionian', 'mixolydian', 'dorian', 'aeolian', 'harm-min'], 'Ionian (the major scale) and Mixolydian above all: harmonised 3rds there are soul and R&B. Dorian and Aeolian for minor tunes, harmonic minor for a classical sound.'],
+  dbl6: [['ionian', 'mixolydian', 'dorian', 'aeolian', 'harm-min'], 'Ionian (the major scale) and Mixolydian above all: soul, country and Motown. Dorian and Aeolian in minor keys, harmonic minor for a classical, Spanish sound.'],
+  dbl4: [['dorian', 'mixolydian', 'aeolian', 'lydian', 'ionian'], 'Dorian and Mixolydian first: stacked 4ths are the modal-jazz and funk sound. Lydian gives one bright ♯4 in the mix.'],
+  oct: [['ionian', 'dorian', 'mixolydian', 'min-pent', 'maj-pent', 'blues'], 'The scales you play melodies in: major, Dorian, Mixolydian and the pentatonics. Octaves on a pentatonic or blues scale are pure Wes Montgomery.'],
+  droned: [['dorian', 'phrygian', 'lydian', 'mixolydian', 'aeolian', 'phryg-dom', 'harm-min'], 'The modes, above all the ones with one special note (Dorian’s 6, Lydian’s ♯4, Phrygian’s ♭2): against the root you hear exactly what makes each mode itself.'],
+  wedge: [['ionian', 'aeolian', 'harm-min', 'dorian'], 'Ionian (the major scale), natural and harmonic minor: the scales Bach and classical counterpoint use.'],
+  c3nps: [['ionian', 'dorian', 'mixolydian', 'aeolian', 'phrygian', 'lydian', 'harm-min', 'mel-min', 'min-pent', 'dim-hw'], 'Seven-note scales above all (that’s where three a string is the norm); on a pentatonic it’s the wide Eric Johnson diagonal, and on the diminished scales four a string makes a neat repeating pattern.'],
+  coct: [['ionian', 'aeolian', 'harm-min', 'mel-min', 'dorian', 'mixolydian'], 'The major and minor scales first: three-octave scales with shifts are the classical technique, and they’re practised on the major and minor keys.'],
+  cboxes: [['min-pent', 'maj-pent', 'blues', 'ionian', 'dorian', 'mixolydian', 'aeolian'], 'The minor and major pentatonics above all (the five boxes everyone learns), then the major modes.'],
+  carp: [['ionian', 'dorian', 'mixolydian', 'aeolian', 'harm-min', 'mel-min', 'lydian', 'altered'], 'The scales whose chord you’ll meet most: maj7, m7, 7, and the minor key’s chord in harmonic and melodic minor.'],
+  cpair: [['min-pent', 'blues', 'maj-pent', 'ionian', 'dorian', 'mixolydian', 'aeolian'], 'The pentatonics and blues scale above all: two-string runs up the neck are blues and rock vocabulary. Then the major modes.'],
+  cdbl3: [['ionian', 'mixolydian', 'dorian', 'aeolian'], 'Ionian (the major scale) and Mixolydian above all, Dorian and Aeolian for minor keys: the soul and R&B sound.'],
+  cdbl6: [['ionian', 'mixolydian', 'dorian', 'aeolian', 'harm-min'], 'Ionian (the major scale) and Mixolydian above all, Dorian and Aeolian in minor keys, harmonic minor for a Spanish sound.'],
+  ctri: [['ionian', 'dorian', 'mixolydian', 'aeolian', 'harm-min', 'mel-min'], 'Ionian (the major scale) first: the diatonic triads up the neck are the basic map of a key. Then the minor scales.'],
   bebopdown: [[], 'The three bebop scales: descending from a chord tone on the beat, the chord tones keep landing on the beat.'],
 };
 // the scales a drill suits, in menu order (or 'all')
